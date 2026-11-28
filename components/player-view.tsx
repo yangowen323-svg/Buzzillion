@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Award, CircleCheck, Download, Flame, History, Lo
 import { avatars, type Match, type PlayerData, type Preferences, type Profile, type Viewer } from '@/lib/account/contracts';
 import { achievementCatalog, achievementProgress, classification, levelForXp } from '@/lib/account/progression';
 import { categories } from '@/lib/game/schema';
+import type { MultiplayerResult, MultiplayerStats } from '@/lib/multiplayer/contracts';
 import { loadSave, writeSave } from '@/lib/progression';
 import { accountRequest } from './account-client';
 import { AccountFrame, Avatar } from './account-frame';
@@ -26,6 +27,27 @@ function HistoryList({ matches }: { matches: Match[] }) {
     <div><strong>{match.correct}/7 correct</strong><small>{Math.round(match.duration_ms / 1000)}s · +{match.xp} XP</small></div>
     <strong className="accent-text">{match.score} pts</strong>
   </li>)}</ul>;
+}
+
+function MultiplayerSummary() {
+  const [record,setRecord]=useState<{stats:MultiplayerStats|null;matches:MultiplayerResult[]}>();
+  useEffect(()=>{
+    const controller=new AbortController();
+    void accountRequest<{stats:MultiplayerStats|null;matches:MultiplayerResult[]}>('/api/multiplayer',undefined,controller.signal)
+      .then(setRecord,()=>{});
+    return ()=>controller.abort();
+  },[]);
+  if (!record?.stats) return null;
+  const {stats,matches}=record;
+  return <section className="panel player-panel privacy-panel">
+    <h2><Trophy size={20} /> Private multiplayer</h2>
+    <p className="subheading">{stats.matches} matches · Best {stats.best} points · {pct(stats.correct,stats.rounds)}% accuracy · {stats.xp} multiplayer XP</p>
+    <ul className="account-match-list">{matches.map(match=><li key={match.room_id}>
+      <div><strong>Private room</strong><small>{date(match.completed_at)}</small></div>
+      <div><strong>#{match.place}</strong><small>{match.correct}/{match.rounds} correct · +{match.xp} XP</small></div>
+      <strong className="accent-text">{match.score} pts</strong>
+    </li>)}</ul>
+  </section>;
 }
 
 function Overview({ profile, data }: { profile: Profile; data: PlayerData }) {
@@ -65,6 +87,7 @@ function Overview({ profile, data }: { profile: Profile; data: PlayerData }) {
         <Link className="account-inline-link" href="/history">All matches <ArrowRight size={14} /></Link>
       </section>
     </div>
+    <MultiplayerSummary/>
   </>;
 }
 

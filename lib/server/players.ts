@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AchievementAward, CategoryStat, GuestMatch, Match, PlayerData, Preferences, Profile, Totals } from '../account/contracts';
 import type { summarizeMatch } from '../account/progression';
 import { database } from './supabase';
+import type { MultiplayerResult, MultiplayerStats } from '../multiplayer/contracts';
 
 const profileFields = 'username,avatar,visibility,created_at';
 const matchFields = 'id,mode,score,correct,incorrect,difficulty,category_summary,completed_at,duration_ms,xp';
@@ -62,9 +63,22 @@ export async function playerData(db: SupabaseClient, id: string, part: 'overview
     achievements: checked<AchievementAward[]>(achievements), matches: checked<Match[]>(games), guest: [], hasMore: false };
 }
 
+function multiplayerPage(db: SupabaseClient, id: string, from: number, size: number) {
+  return db.from('mp_player_results').select('room_id,completed_at,score,correct,rounds,place,xp').eq('user_id',id)
+    .order('completed_at',{ascending:false}).order('room_id',{ascending:false}).range(from,from+size-1);
+}
+
+export async function multiplayerData(db: SupabaseClient, id: string) {
+  const [stats,recent]=await Promise.all([
+    db.from('mp_player_stats').select('matches,best,total_score,correct,rounds,xp').eq('user_id',id).maybeSingle(),
+    multiplayerPage(db,id,0,8),
+  ]);
+  return {stats:checked<MultiplayerStats|null>(stats),matches:checked<MultiplayerResult[]>(recent)};
+}
+
 export async function exportPlayer(db: SupabaseClient, id: string) {
-  const [profile, preferences, overview, guest] = await Promise.all([
-    profileFor(db, id), preferencesFor(db, id), playerData(db, id, 'overview', 1), guestPage(db, id),
+  const [profile, preferences, overview, guest, multiplayer] = await Promise.all([
+    profileFor(db, id), preferencesFor(db, id), playerData(db, id, 'overview', 1), guestPage(db, id), multiplayerData(db,id),
   ]);
   const matches: Match[] = [];
   const pageSize = 500;
@@ -73,7 +87,13 @@ export async function exportPlayer(db: SupabaseClient, id: string) {
     matches.push(...page);
     if (page.length < pageSize) break;
   }
-  return { profile, preferences, matches, totals: overview.totals, categories: overview.categories,
+  const roomMatches: MultiplayerResult[]=[];
+  for(let from=0;;from+=pageSize){
+    const page=checked<MultiplayerResult[]>(await multiplayerPage(db,id,from,pageSize));
+    roomMatches.push(...page);
+    if(page.length<pageSize)break;
+  }
+  return { profile, preferences, matches, multiplayer:{stats:multiplayer.stats,matches:roomMatches}, totals: overview.totals, categories: overview.categories,
     achievements: overview.achievements, verifiedPlayDays: [...new Set(matches.filter(match => match.correct > 0)
       .map(match => new Date(match.completed_at).toISOString().slice(0, 10)))].sort(), importedGuestHistory: guestRows(checked(guest)) };
 }

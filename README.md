@@ -11,6 +11,7 @@ Buzzillion is an unofficial Bee Swarm Simulator trivia game. In Classic, answer 
 - **Classic trivia.** Submit an answer or alias, see scoring breakdowns, and filter by category or difficulty.
 - **Offline question bank.** Play from 128 reviewed questions across ten categories and five difficulty levels. Classic also ships a fallback seed bank.
 - **Guest and account play.** Keep guest progress in your browser. Optional Supabase accounts add verified match history, private-by-default profiles, XP, streaks, and 17 achievements.
+- **Private multiplayer.** Invite up to 12 players to synchronized Classic-style rooms with live standings and separate account statistics.
 - **Wiki tooling.** Import reviewed facts offline, refresh wiki revisions through the CLI, and generate versioned snapshots with provenance and rejection reports.
 
 **Stack** · Next.js and React, TypeScript, Tailwind CSS, Framer Motion, Lucide, Zod, Supabase Auth and PostgreSQL, Vitest, Playwright.
@@ -71,6 +72,52 @@ ESLint and TypeScript passed. All 35 Vitest tests passed, including the migratio
 | Verified match transaction with unlock receipt on PGlite | 23.17 ms | 1.57 ms | 4.24 ms |
 
 Each measurement used 40 sequential warm samples after one cold operation. The PostgreSQL timing is for local PGlite, excluding hosted service network latency.
+
+## Phase 4 · Private multiplayer
+
+Open **Multiplayer** from the lobby. Create a room, send the six-character code or invitation link, and have each connected player mark ready. The host can change settings or remove a player in the lobby. A match starts with 2–12 players. A late joiner can spectate if a seat is available. Reopen the room in the same browser and Auth session to reconnect. The server transfers hosting to the earliest connected player when it observes the host has been absent for 22 seconds.
+
+Rooms support 5, 7, 10, or 15 rounds and 15, 25, 30, or 45 seconds per question. Category and difficulty filters are strict. If a filter cannot supply enough verified distinct questions, broaden it or choose fewer rounds. Rounds open after a countdown and reveal answer distribution and points for eight seconds before moving on. A valid submission locks the answer for that round. A wrong guess can be retried within the deadline and attempt limit.
+
+### Enable private rooms
+
+1. Configure the [Supabase project and application environment](#configure-supabase). Apply migration `supabase/migrations/20261128000300_private_multiplayer.sql` with `supabase db push` before starting the updated app. A fresh local stack applies all three migrations with `supabase db reset`.
+2. For guest rooms, enable **Anonymous Sign-Ins** in Supabase Auth. The included local configuration enables this. The app uses a temporary anonymous identity for room membership. Regular account sign-in and Classic guest play remain available. Review your project's anonymous Auth rate limits before enabling broad guest traffic. [Anonymous sign-ins](https://supabase.com/docs/guides/auth/auth-anonymous)
+3. Enable Realtime Postgres Changes for `public.mp_signals`. The migration adds that table to `supabase_realtime` when the publication is present. Only the room ID and version are replicated. If the socket is unavailable, the room checks the authorized server snapshot every five seconds. [Supabase Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes)
+4. Rooms are inaccessible after expiry. New room traffic lazily deletes expired data. For cleanup with no incoming traffic, enable Supabase Cron and schedule `select public.mp_cleanup();` every five minutes under an administrative database role. If retaining temporary guest Auth accounts is undesirable, periodically remove expired anonymous identities with no active room membership following the Supabase Auth cleanup guidance. The app does not delete normal Auth accounts as part of room cleanup.
+
+### Scoring
+
+Let `w` be the accepted answer's provisional weight, `V` the number of players who submitted a valid answer, `F` the number whose answer normalizes to the same canonical choice, and `N` the starting roster size.
+
+```text
+points = 40 + floor(20 × (101 − w) / 100)
+            + floor(40 × (V − F) / (max(4, N) − 1))
+```
+
+| Example | Points |
+| --- | ---: |
+| Two players give the same answer, each with weight 50 | 50 each |
+| Two players give different valid answers, each with weight 50 | 63 each |
+| An eight-player room has seven valid replies, split 5–2. Both choices have weight 50. | 61 for the common choice, 78 for the rare choice |
+| Invalid or unanswered | 0 |
+
+Aliases share one count. Unanswered players cannot increase the bonus. Equal scores share a rank. The four-player denominator floor limits the bonus in small rooms.
+
+### Private results and verification
+
+Completed account matches appear under Private multiplayer on the profile and in data export. Multiplayer XP is separate from Classic level, awards and streak totals. To earn multiplayer XP, at least three registered players must each have at least five qualifying Classic matches and at least three correct answers in the room. Each eligible account earns at most 30 XP from one qualifying completed room per UTC day. Guest, unfinished and ineligible results earn zero. Rooms award no rating.
+
+Local verification passed ESLint, TypeScript, 44 unit and integration tests, the 128-question validation, and the production build. Playwright passed 11 desktop and mobile checks, with the duplicate mobile Classic timer case skipped. The multiplayer browser test used three isolated guest contexts through the production Next.js routes backed by PGlite and mocked Supabase transport. Database simulations completed 2-, 4-, 8- and 12-player games and exercised persisted recovery, authorization, deadlines, alias counts, ties and reward replays.
+
+| Local 12-player benchmark | Result |
+| --- | ---: |
+| Room snapshot RPC, warm p50 / p95 | 1.37 ms / 1.80 ms |
+| Active-round snapshot JSON | 2,489 bytes |
+| Score and reveal 12 accepted answers, one sample | 3.60 ms |
+| First reveal snapshot JSON | 3,627 bytes |
+
+The snapshot measurement used 40 sequential samples against in-process PGlite after warmup. These timings exclude network, hosted Auth and WebSocket propagation. No configured hosted Supabase instance was available, so production Realtime delivery remains unverified.
 
 ## Update the knowledge database
 

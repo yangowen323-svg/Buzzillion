@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add invite-only multiplayer rooms, PostgreSQL-owned rounds, synchronized deadlines, alias-aware rarity scoring, and private multiplayer progression.
+
 - Show saved achievement progress and notify players of match-scoped unlocks. Add Legendary Knowledge and Supreme Beekeeper with an upgrade migration for existing accounts.
 - Prepare the initial Git repository with automated checks, dependency updates, and contribution and security documentation.
 

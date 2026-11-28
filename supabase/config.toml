@@ -1,6 +1,7 @@
 project_id = "buzzillion"
 
 [auth]
+enable_anonymous_sign_ins = true
 site_url = "http://localhost:3000"
 additional_redirect_urls = ["http://localhost:3000/auth/callback", "http://localhost:3000/auth/callback?flow=recovery"]
 

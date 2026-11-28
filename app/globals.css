@@ -323,3 +323,25 @@ h1[tabindex]:focus { outline: none; }
   .player-progress { animation: progression-appear .24s ease-out; }
   @keyframes progression-appear { from { opacity:.5; } to { opacity:1; } }
 }
+
+.mp-layout { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(235px,1fr); gap:12px; align-items:start; }
+.mp-layout + .mp-scoring { margin-top:16px; }
+.mp-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:9px 0; color:var(--muted); }
+.mp-layout .eyebrow { margin-bottom:8px; }
+.mp-welcome h1 { margin-top:8px; }
+.mp-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.mp-fields .check-row { align-self:center; }
+.mp-actions { display:flex; flex-wrap:wrap; gap:9px; align-items:center; margin-top:12px; }
+.mp-members { margin-top:8px; }
+.mp-members li { padding:9px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; gap:8px; }
+.mp-members li div { display:flex; flex-wrap:wrap; align-items:center; gap:5px 7px; min-width:0; overflow-wrap:anywhere; }
+.mp-members small,.mp-members button { color:var(--muted); font-size:12px; }
+.mp-members svg,.mp-timer,.mp-podium svg { color:var(--accent); }
+.mp-timer { display:flex; align-items:center; gap:6px; margin:0 0 8px; font-variant-numeric:tabular-nums; }
+.mp-scoring { border-top:1px solid var(--border); margin-top:12px; padding-top:10px; }
+.mp-scoring summary { cursor:pointer; font-weight:650; }
+.mp-scoring p { margin-top:7px; color:var(--muted); }
+.mp-name { max-width:350px; }
+.mp-podium { display:flex; flex-wrap:wrap; gap:7px; margin:13px 0; }
+.mp-podium li { flex:1 1 110px; border:1px solid var(--border); border-radius:8px; padding:10px; display:grid; gap:4px; overflow-wrap:anywhere; }
+@media (max-width:720px) { .mp-layout { grid-template-columns:1fr; } }
