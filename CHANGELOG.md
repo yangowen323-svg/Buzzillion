@@ -1,0 +1,11 @@
+# Changelog
+
+## Unreleased
+
+- Prepare the initial Git repository with automated checks, dependency updates, and contribution and security documentation.
+
+## 1.0.0
+
+- Phase 3 adds optional Supabase accounts, private-by-default profiles, verified progression, streaks, 15 achievements, and account data controls.
+- Phase 2 adds a reviewed Wiki ingestion pipeline, 128 validated questions, provider-independent snapshots, and Classic category and difficulty filters.
+- Phase 1 introduces the responsive seven-round Classic game, provisional rarity scoring, settings, local stats and history, and the offline seed bank.

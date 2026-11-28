@@ -1,0 +1,90 @@
+import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AchievementAward, CategoryStat, GuestMatch, Match, PlayerData, Preferences, Profile, Totals } from '../account/contracts';
+import type { summarizeMatch } from '../account/progression';
+import { database } from './supabase';
+
+const profileFields = 'username,avatar,visibility,created_at';
+const matchFields = 'id,mode,score,correct,incorrect,difficulty,category_summary,completed_at,duration_ms,xp';
+const guestFields = 'id,played_at,score,correct';
+
+function checked<T>(result: { data: unknown; error: unknown }, message = 'Player data is unavailable.') {
+  if (result.error) throw new Error(message);
+  return result.data as T;
+}
+
+export async function profileFor(db: SupabaseClient, userId: string): Promise<Profile | null> {
+  return checked(await db.from('profiles').select(profileFields).eq('user_id', userId).maybeSingle());
+}
+
+export async function publicProfile(db: SupabaseClient, username: string): Promise<Profile | null> {
+  return checked(await db.from('profiles').select(profileFields).eq('username', username).eq('visibility', 'public').maybeSingle());
+}
+
+export async function preferencesFor(db: SupabaseClient, userId: string): Promise<Preferences | null> {
+  const row = checked<{ sound: boolean; reduced_motion: boolean } | null>(
+    await db.from('player_preferences').select('sound,reduced_motion').eq('user_id', userId).maybeSingle());
+  return row && { sound: row.sound, reducedMotion: row.reduced_motion };
+}
+
+export async function savePreferences(db: SupabaseClient, id: string, prefs: Preferences) {
+  checked(await db.from('player_preferences').upsert({ user_id: id, sound: prefs.sound, reduced_motion: prefs.reducedMotion }));
+}
+
+function matchPage(db: SupabaseClient, userId: string, from: number, size: number) {
+  return db.from('player_matches').select(matchFields).eq('user_id', userId).order('completed_at', { ascending: false })
+    .order('id', { ascending: false }).range(from, from + size - 1);
+}
+
+function guestPage(db: SupabaseClient, id: string) {
+  return db.from('guest_history').select(guestFields).eq('user_id', id).order('played_at', { ascending: false }).limit(100);
+}
+
+function guestRows(rows: { id: string; played_at: string; score: number; correct: number }[]): GuestMatch[] {
+  return rows.map(({ id, played_at, score, correct }) => ({ id, playedAt: new Date(played_at).toISOString(), score, correct }));
+}
+
+export async function playerData(db: SupabaseClient, id: string, part: 'overview' | 'history', page: number): Promise<PlayerData> {
+  if (part === 'history') {
+    const size = 15;
+    const [games, guest] = await Promise.all([matchPage(db, id, (page - 1) * size, size + 1), page === 1 ? guestPage(db, id) : null]);
+    const rows = checked<Match[]>(games);
+    return { totals: null, categories: [], achievements: [], matches: rows.slice(0, size),
+      guest: guest ? guestRows(checked(guest)) : [], hasMore: rows.length > size };
+  }
+  const [totals, categories, achievements, games] = await Promise.all([
+    db.from('player_totals').select('matches,best,lifetime_score,correct,incorrect,xp,streak,longest_streak,last_play_day').eq('user_id', id).maybeSingle(),
+    db.from('player_categories').select('category,correct,total').eq('user_id', id),
+    db.from('player_achievements').select('key,earned_at').eq('user_id', id).order('earned_at', { ascending: false }),
+    matchPage(db, id, 0, 8),
+  ]);
+  return { totals: checked<Totals | null>(totals), categories: checked<CategoryStat[]>(categories),
+    achievements: checked<AchievementAward[]>(achievements), matches: checked<Match[]>(games), guest: [], hasMore: false };
+}
+
+export async function exportPlayer(db: SupabaseClient, id: string) {
+  const [profile, preferences, overview, guest] = await Promise.all([
+    profileFor(db, id), preferencesFor(db, id), playerData(db, id, 'overview', 1), guestPage(db, id),
+  ]);
+  const matches: Match[] = [];
+  const pageSize = 500;
+  for (let from = 0;; from += pageSize) {
+    const page = checked<Match[]>(await matchPage(db, id, from, pageSize));
+    matches.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return { profile, preferences, matches, totals: overview.totals, categories: overview.categories,
+    achievements: overview.achievements, verifiedPlayDays: [...new Set(matches.filter(match => match.correct > 0)
+      .map(match => new Date(match.completed_at).toISOString().slice(0, 10)))].sort(), importedGuestHistory: guestRows(checked(guest)) };
+}
+
+export type VerifiedMatch = ReturnType<typeof summarizeMatch> & { id: string; userId: string; completedAt: string; durationMs: number };
+
+export async function recordVerifiedMatch(match: VerifiedMatch) {
+  const result = await database(true).rpc('record_classic', {
+    p_user: match.userId, p_id: match.id, p_score: match.score, p_correct: match.correct, p_incorrect: match.incorrect,
+    p_difficulty: match.difficulty, p_categories: match.category, p_completed_at: match.completedAt,
+    p_duration_ms: match.durationMs, p_xp: match.xp,
+  });
+  checked<boolean>(result, 'Match persistence failed.');
+}

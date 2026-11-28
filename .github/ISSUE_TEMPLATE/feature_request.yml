@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an improvement for players or contributors
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the outcome and how a player or contributor would use it.
+    validations:
+      required: true
+  - type: textarea
+    id: considerations
+    attributes:
+      label: Related work and tradeoffs
+      description: Share alternatives, accessibility considerations, or relevant roadmap items.
