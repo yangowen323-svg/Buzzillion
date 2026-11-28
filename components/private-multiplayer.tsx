@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 import { ArrowRight, Clipboard, Clock3, Crown, Radio, Trophy, UsersRound } from 'lucide-react';
 import { categories, generatedDifficulty } from '@/lib/game/schema';
@@ -13,6 +14,8 @@ import {
   type RoomSettings,
   type RoomView,
 } from '@/lib/multiplayer/contracts';
+import { divisionIndex, divisions } from '@/lib/competitive/contracts';
+import { RankEmblem } from './rank-emblem';
 import { AccountFrame } from './account-frame';
 
 const path = '/api/multiplayer';
@@ -25,6 +28,7 @@ const messages: Record<string, string> = {
   slow_down: 'Too many guesses. Wait a few seconds.',
   not_ready: 'At least two connected players must be ready.',
   host_only: 'Only the lobby host can do that.',
+  public_locked: 'Public match settings are locked.',
   stale: 'The lobby changed. Review the latest settings and try again.',
   invalid_settings: 'Check the room settings.',
   settings_conflict: 'The settings conflict with players already in the room.',
@@ -326,7 +330,7 @@ function Round({
         </p>
         {room.phase === 'countdown' ? (
           <>
-            <h1>{room.round === 1 ? 'Get ready' : 'Next round'}</h1>
+            <h1>{room.round === 1 ? (room.mode ? 'Match lobby' : 'Get ready') : 'Next round'}</h1>
             <p className="subheading">The question opens when the countdown ends.</p>
           </>
         ) : (
@@ -393,12 +397,24 @@ function Round({
 }
 
 function Final({ room }: { room: RoomView }) {
+  const rating = room.rating;
+  const tier = rating ? divisionIndex(rating.after) : 0;
   const podium = room.members.filter((member) => member.place > 0 && member.place <= 3);
   return (
     <div className="mp-layout">
       <section className="panel player-panel">
-        <p className="eyebrow">PRIVATE MULTIPLAYER</p>
+        <p className="eyebrow">{room.mode === 'ranked' ? 'RANKED' : room.mode === 'casual' ? 'CASUAL' : 'PRIVATE MULTIPLAYER'}</p>
         <h1>Final results</h1>
+        {rating && <div className="competitive-rating">
+          <RankEmblem tier={tier}/>
+          <div><strong>{divisions[tier].label} · {rating.after} rating</strong>
+            <p className="subheading">{rating.rated
+              ? `${rating.after >= rating.before ? '+' : ''}${rating.after-rating.before} rating · ${Math.min(rating.placements,rating.placementTarget)}/${rating.placementTarget} placements`
+              : rating.reason === 'low_participation' ? 'No rating change · too few active players scored'
+                : 'No rating change · recent opponent limit'}</p>
+            {rating.abandoned && <p className="subheading">Abandonment recorded. A 10-minute Ranked cooldown applies.</p>}
+          </div>
+        </div>}
         <ol className="mp-podium">
           {podium.map((member) => (
             <li key={member.id}>
@@ -436,7 +452,8 @@ function Final({ room }: { room: RoomView }) {
   );
 }
 
-export function PrivateMultiplayer({ enabled, invite }: { enabled: boolean; invite: string }) {
+export function PrivateMultiplayer({ enabled, invite, publicRoom }: { enabled: boolean; invite: string; publicRoom?: string }) {
+  const router = useRouter();
   const [name, setName] = useState('');
   const [code, setCode] = useState(invite);
   const [settings, setSettings] = useState(defaultSettings);
@@ -445,6 +462,7 @@ export function PrivateMultiplayer({ enabled, invite }: { enabled: boolean; invi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [network, setNetwork] = useState<'polling' | 'live' | 'retrying'>('polling');
   const [realtime, setRealtime] = useState<RoomResponse['realtime']>();
   const requestId = useRef<string>(undefined);
@@ -456,12 +474,13 @@ export function PrivateMultiplayer({ enabled, invite }: { enabled: boolean; invi
     snapshot.current = undefined;
     setRoom(undefined);
     setRealtime(undefined);
+    if (publicRoom) return;
     try {
       localStorage.removeItem(storage);
     } catch {
       /* Offline browsers can use invite codes. */
     }
-  }, []);
+  }, [publicRoom]);
   const send = useCallback(
     async (cmd: RoomCommand) => {
       const syncing = cmd.action === 'sync';
@@ -485,10 +504,12 @@ export function PrivateMultiplayer({ enabled, invite }: { enabled: boolean; invi
           throw new RoomError(response.status, data.error ?? 'The room is temporarily unavailable.');
         if (cmd.action === 'leave') {
           end();
+          if (publicRoom) router.replace('/matchmaking');
           return;
         }
         if (syncing && mutation.current) return;
         const value = data as RoomResponse;
+        if (Boolean(value.view.mode) !== Boolean(publicRoom)) throw new RoomError(404, 'This match is unavailable.');
         const previous = snapshot.current;
         if (syncing && (previous ? previous.room.id !== cmd.roomId : !cmd.connect)) return;
         if (cmd.action === 'create') requestId.current = undefined;
@@ -498,7 +519,7 @@ export function PrivateMultiplayer({ enabled, invite }: { enabled: boolean; invi
           setRoom(value.view);
           setSeconds(timerSeconds(value.view, snapshot.current.received));
           try {
-            localStorage.setItem(storage, JSON.stringify({ id: value.view.id, code: value.view.code }));
+            if (!publicRoom) localStorage.setItem(storage, JSON.stringify({ id: value.view.id, code: value.view.code }));
           } catch {
             /* Rejoin via invite. */
           }
@@ -519,12 +540,16 @@ export function PrivateMultiplayer({ enabled, invite }: { enabled: boolean; invi
         }
       }
     },
-    [end],
+    [end, publicRoom, router],
   );
 
   useEffect(() => {
     if (!enabled) return;
     const handle = window.requestAnimationFrame(() => {
+      if (publicRoom) {
+        void send({action:'sync',roomId:publicRoom,connect:true});
+        return;
+      }
       try {
         const saved = JSON.parse(localStorage.getItem(storage) ?? 'null');
         if (typeof saved?.id === 'string' && (!invite || saved.code === invite))
@@ -534,7 +559,7 @@ export function PrivateMultiplayer({ enabled, invite }: { enabled: boolean; invi
       }
     });
     return () => window.cancelAnimationFrame(handle);
-  }, [enabled, invite, send]);
+  }, [enabled, invite, publicRoom, send]);
 
   const roomId = room?.id;
   const expires = realtime?.expires;
@@ -609,7 +634,7 @@ export function PrivateMultiplayer({ enabled, invite }: { enabled: boolean; invi
   return (
     <AccountFrame>
       <p className="eyebrow">
-        <Radio size={15} /> PRIVATE MULTIPLAYER
+        <Radio size={15} /> {publicRoom ? room?.mode?.toUpperCase() ?? 'PUBLIC MATCH' : 'PRIVATE MULTIPLAYER'}
       </p>
       {error && (
         <p className="error" role="alert">
@@ -623,6 +648,15 @@ export function PrivateMultiplayer({ enabled, invite }: { enabled: boolean; invi
           <Link href="/" className="primary account-spaced">
             Play Classic
           </Link>
+        </section>
+      ) : !room && publicRoom ? (
+        <section className="panel player-panel account-spaced">
+          <h1>{error ? 'Match unavailable' : 'Connecting to the match'}</h1>
+          <p className="subheading" role="status">{error ? 'Return to the queue or retry with the same session.' : 'Restoring your room from the server…'}</p>
+          <div className="competitive-actions account-spaced">
+            <Link className="secondary" href="/matchmaking">Back to matchmaking</Link>
+            {error && <button className="text-button" onClick={() => void send({action:'sync',roomId:publicRoom,connect:true})}>Retry connection</button>}
+          </div>
         </section>
       ) : !room ? (
         <section className="mp-welcome">
@@ -688,6 +722,7 @@ export function PrivateMultiplayer({ enabled, invite }: { enabled: boolean; invi
             </section>
           </div>
           <Scoring />
+          <Link className="text-button account-spaced" href="/matchmaking">Find a public match <ArrowRight size={16}/></Link>
         </section>
       ) : (
         <>
@@ -702,11 +737,23 @@ export function PrivateMultiplayer({ enabled, invite }: { enabled: boolean; invi
             <button
               className="text-button"
               disabled={busy}
-              onClick={() => void send({ action: 'leave', roomId: room.id })}
+              onClick={() => {
+                if (room.mode === 'ranked' && room.phase !== 'results') setConfirmLeave(true);
+                else void send({ action: 'leave', roomId: room.id });
+              }}
             >
               Leave room
             </button>
           </div>
+          {confirmLeave && room.phase !== 'results' && <section className="panel player-panel account-spaced" role="alert">
+            <h2>Leave this ranked match?</h2>
+            <p className="subheading">Leaving records an abandonment and a 10-minute ranked cooldown. In a rated match, abandonment places you below finishers.</p>
+            <div className="competitive-actions account-spaced">
+              <button className="secondary" onClick={() => setConfirmLeave(false)}>Keep playing</button>
+              <button className="text-button" disabled={busy} onClick={() => void send({action:'leave',roomId:room.id})}>Confirm leave</button>
+            </div>
+          </section>}
+          {room.phase === 'results' && room.mode && <Link href="/matchmaking" className="text-button account-spaced">Find another match <ArrowRight size={16}/></Link>}
           {notice && (
             <p className="account-notice" role="status">
               {notice}

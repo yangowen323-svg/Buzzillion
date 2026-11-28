@@ -25,12 +25,18 @@
 - PostgreSQL-owned round transitions and scoring, with RLS-protected Realtime invalidations and polling recovery.
 - Private multiplayer result history and conservative daily XP rewards in distinct account statistics.
 
+## Phase 5 · Public matchmaking and ranked beta
+
+- Persistent Casual and Ranked queues with skill bands, match offers, automatic room assignment and recovery.
+- Seven-round public games on the private-room engine, with atomic pairwise Elo, placements, division emblems and opponent integrity logs.
+- Privacy-aware global boards and account-owned competitive history, rating trend and category mastery.
+- Maintain beta thresholds while measuring actual queue traffic, rating distribution and hosted delivery.
+
 ## Later work
 
 | Feature | Proposed scope |
 | --- | --- |
 | Knowledge expansion | Review more complete groups of quests, stickers, crafting recipes, drop tables, and ability relationships. Expand toward 500 questions where the evidence supports distinct prompts and complete answer sets. |
 | Enhanced and Daily Challenge | Add longer or rotating question sets with their own explicit rules. |
-| Ranked multiplayer | Consider public matchmaking and ranked play after evaluating private-room integrity and operating limits. |
 | Operational hardening | Verify a deployed Supabase instance, exercise retries under multi-instance load, and add durable in-flight state where needed. |
 | Rarity calibration | Version the scoring model and evaluate measured guess frequency once enough eligible observations exist. |

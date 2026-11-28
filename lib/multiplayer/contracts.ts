@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PublicMode, RatingChange } from '../competitive/contracts';
 import { questionFiltersSchema } from '../game/schema';
 
 export const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -70,11 +71,13 @@ export type RoundResult = {
 };
 export type RoomView = {
   id: string;
-  code: string;
+  code?: string;
+  mode?: PublicMode;
+  rating?: RatingChange;
   version: number;
   phase: 'lobby' | 'countdown' | 'question' | 'reveal' | 'results';
   me: string;
-  host: string;
+  host?: string;
   round: number;
   settings: RoomSettings;
   serverTime: string;

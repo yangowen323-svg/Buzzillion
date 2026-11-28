@@ -12,6 +12,7 @@ Buzzillion is an unofficial Bee Swarm Simulator trivia game. In Classic, answer 
 - **Offline question bank.** Play from 128 reviewed questions across ten categories and five difficulty levels. Classic also ships a fallback seed bank.
 - **Guest and account play.** Keep guest progress in your browser. Optional Supabase accounts add verified match history, private-by-default profiles, XP, streaks, and 17 achievements.
 - **Private multiplayer.** Invite up to 12 players to synchronized Classic-style rooms with live standings and separate account statistics.
+- **Public matchmaking and rankings.** Queue for Casual or Ranked, play placement matches and opt into five global leaderboards.
 - **Wiki tooling.** Import reviewed facts offline, refresh wiki revisions through the CLI, and generate versioned snapshots with provenance and rejection reports.
 
 **Stack** · Next.js and React, TypeScript, Tailwind CSS, Framer Motion, Lucide, Zod, Supabase Auth and PostgreSQL, Vitest, Playwright.
@@ -35,7 +36,7 @@ Rarity weights for generated questions come from a stable ordering of answer IDs
 
 ## Phase 3 · Accounts and progression
 
-An optional Supabase project adds email/password accounts, a private player profile with statistics, paginated history, 17 achievements, and account export and deletion. Confirm your email and choose a username before starting a match you want saved. You can opt into a public link at `/players/<username>`. Public links show the username, geometric avatar and account join date. Account statistics, achievements, preferences and history remain private.
+An optional Supabase project adds email/password accounts, a private player profile with statistics, paginated history, 17 achievements, and account export and deletion. Confirm your email and choose a username before starting a match you want saved. You can opt into a public link at `/players/<username>`. Public links show the username, geometric avatar and account join date, plus the competitive summary described in Phase 5. Classic details, achievements, preferences and match histories remain private.
 
 ### Configure Supabase
 
@@ -118,6 +119,62 @@ Local verification passed ESLint, TypeScript, 44 unit and integration tests, the
 | First reveal snapshot JSON | 3,627 bytes |
 
 The snapshot measurement used 40 sequential samples against in-process PGlite after warmup. These timings exclude network, hosted Auth and WebSocket propagation. No configured hosted Supabase instance was available, so production Realtime delivery remains unverified.
+
+## Phase 5 · Public play and leaderboards
+
+Open **Find a public match** from the lobby. Casual is practice against other players, with guest access when anonymous sign-ins and the Casual guest setting are enabled. Ranked requires a confirmed registered account, a username, and a current verified question snapshot. Each public room uses seven questions, 25 seconds per question, balanced categories and difficulty, and the same scoring and answer rules as private multiplayer. After accepting an offer, the match lobby opens automatically. Reload its URL in the same session to reconnect.
+
+The target is six players. Operators can change the minimum, target and maximum in `public.queue_rules`. Defaults are 2/6/6 for Casual and 4/6/6 for Ranked. Ranked starts with a ±100 rating band, adds 50 every 15 seconds, and caps the band at ±500. After a minute the queue may form a room at the configured minimum. Searches last up to five minutes and require a heartbeat within 35 seconds. Offers last 20 seconds. Accepted players keep their queue time when an offer expires. A player who declines or misses the deadline can start a new search. Matchmaking displays actual elapsed time. It creates rooms only from accepted real queue entries.
+
+### Ranked beta rating
+
+The rating uses pairwise Elo for free-for-all placement. A 400-point scale gives each pair an expected result. Placement contributes 1 for a win, 0.5 for a tied placement, or 0 for a loss. Each pair trades the same integer amount in opposite directions. The payer cannot go below zero.
+
+```text
+E = 1 / (1 + 10^((opponent rating − player rating)/400))
+pair transfer = round(K / (starting players − 1) × (pair result − E))
+player change = sum of pair transfers
+```
+
+New accounts start at 1,000. The default placement period is five rated, finished matches. The K value is 48 for two placement players, 32 for a mixed pair and 24 for an established pair. Defaults are managed in `public.rank_rules`. The [Weng–Lin multiplayer model](https://www.jmlr.org/papers/volume12/weng11a/weng11a.pdf), used as the basis for OpenSkill-style Bayesian updates, would track a richer uncertainty estimate. Pairwise Elo uses fewer stored parameters and makes individual transfers and a stable closed rating pool easy to audit in SQL. [FIDE rating reference](https://handbook.fide.com/chapter/B022024)
+
+| Example | Rating change |
+| --- | --- |
+| Six new players at 1,000 finish in distinct order | +25, +15, +5, −5, −15, −25 |
+| Two provisional 1,000-rated players tie in a six-player room | That pair transfers 0 |
+| Provisional 1,000 beats provisional 1,400 in a six-player room | +9 to the lower-rated player; −9 to the higher-rated player |
+
+| Division | Beta rating |
+| --- | --- |
+| Worker Bee | 0–799 |
+| Honey Bee | 800–1,099 |
+| Gifted Bee | 1,100–1,399 |
+| Legendary Bee | 1,400–1,699 |
+| Mythic Bee | 1,700–1,999 |
+| Supreme Beekeeper | 2,000+ |
+
+Ranked departures before final results place the departing player below finishers and trigger a ten-minute Ranked cooldown. For a connection drop, settlement treats a player as abandoning if they have had no contact for at least 30 seconds, were last seen before the penultimate round closed, and did not submit a valid answer in either of the last two rounds. A room with no remaining players seen in 45 seconds is voided during maintenance. Rating moves only if at least half the starting roster, with a minimum of two, finish with a valid answer. The same pair can exchange rating in at most two matches per rolling 24 hours. Later pairings are logged for review. Rating concentration and grouped departures also produce review flags. These flags do not ban anyone.
+
+### Leaderboards and privacy
+
+Players opt in through **Account settings → Profile visibility**. The five boards show rating, rated first-place finishes, Classic personal best, lifetime verified Classic score, and verified Classic category accuracy with at least 14 opportunities in the category. Equal values share a rank, with usernames ordering tied rows. Search matches username prefixes, and the rank lookup returns the exact public player's global position. Private profiles are removed from public boards on their next refresh. No imported guest or private-room score is eligible. Each account's private profile includes peak rating, placements, results and a rating trend. Public profiles expose only competitive summary fields. A tied rated first counts as a first-place finish.
+
+### Deploy public play
+
+1. Merge the Phase 3 and 4 dependencies before Phase 5, then run `supabase db push`. The new migration is `supabase/migrations/20261128000400_public_ranked.sql`. A fresh `supabase db reset` applies all four migrations.
+2. Use the existing Supabase environment and email verification setup. Confirm that `public.mp_signals` is in `supabase_realtime` for live room updates. Queue and offer changes use authenticated polling every three seconds. The existing room polling fallback remains available.
+3. For guests, enable anonymous sign-ins in Supabase Auth and keep `public.queue_rules.guests` true for `casual`. To disable guest Casual, an administrator can run `update public.queue_rules set guests=false where mode='casual';`. Registered players can continue to queue.
+4. Request-driven maintenance expires old state. For cleanup during idle periods, optionally schedule `select public.queue_cleanup();` once a minute using Supabase Cron under an administrative database role. Inspect `public.rank_matches.flags` and `public.rank_pairs` when reviewing competitive integrity. No paid service is required for the beta design.
+5. Run a hosted smoke test with verified users and separate guest sessions before advertising public play. Check reconnects, Realtime delivery, database latency, and abuse rate limits under the expected load.
+
+Local checks passed ESLint, TypeScript, 55 unit and database tests, 128-question validation, a production build and the secret scan. Chrome Headless Shell 159 passed 17 Playwright checks across desktop and mobile. The duplicate mobile Classic timer check was skipped. Browser tests use PGlite and mocked Supabase Auth and transport. In a loopback PostgreSQL 17.12 run, 18 concurrent players received three six-player rooms. Twelve concurrent settlement requests for one room produced six result rows and fifteen pair records exactly once. Among 8,000 deterministic six-player simulations, the fixed 48-player rating pool stayed at 48,000. The strongest 12 synthetic players finished at an average of 1,254.8 and the weakest 12 averaged 734.3. The strongest group gained 614 total points during placements. The largest individual change was 25 points in that run.
+
+| Local PostgreSQL operation | Warm p50 | Warm p95 |
+| --- | ---: | ---: |
+| Restore an active queue assignment, 40 samples | 0.29 ms | 0.55 ms |
+| Rating page and username lookup over 5,000 synthetic public profiles, 40 samples | 8.49 ms | 9.43 ms |
+
+The 18-player join, offer, acceptance and recovery sequence took 364.66 ms in one local run. These timings exclude internet transport, Auth and Realtime. Hosted Supabase integration and production queue latency remain unverified.
 
 ## Update the knowledge database
 

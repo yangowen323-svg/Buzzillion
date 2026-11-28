@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add persistent public Casual and Ranked matchmaking, timed acceptance, reconnectable public rooms and locked competitive rules.
+- Add zero-sum multiplayer rating, placement matches, six beta divisions, competitive history, and repeat-opponent and abandonment controls.
+- Add five opt-in global leaderboards with tied ranks, pagination, username search, and public profiles.
+
 - Add invite-only multiplayer rooms, PostgreSQL-owned rounds, synchronized deadlines, alias-aware rarity scoring, and private multiplayer progression.
 
 - Show saved achievement progress and notify players of match-scoped unlocks. Add Legendary Knowledge and Supreme Beekeeper with an upgrade migration for existing accounts.
