@@ -15,7 +15,7 @@ export type Match = {
   completed_at: string; duration_ms: number; xp: number;
 };
 export type Totals = {
-  matches: number; best: number; lifetime_score: number; correct: number; incorrect: number;
+  matches: number; eligible_matches: number; best: number; lifetime_score: number; correct: number; incorrect: number;
   xp: number; streak: number; longest_streak: number; last_play_day: string | null;
 };
 export type CategoryStat = { category: string; correct: number; total: number };

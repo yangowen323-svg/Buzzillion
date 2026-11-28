@@ -1,5 +1,6 @@
 import { difficultyBand, type Question } from '../game/schema';
 import { ROUND_COUNT } from '../game/engine';
+import type { CategoryStat, Totals } from './contracts';
 
 export const xpRules = {
   match: 20, performanceDivisor: 20,
@@ -68,4 +69,41 @@ export const achievementCatalog = [
   ['seasoned-scout', 'Seasoned Scout', 'Answer 100 questions correctly.'],
   ['three-day-bloom', 'Three-Day Bloom', 'Play with a correct answer for three consecutive UTC days.'],
   ['specialist', 'Specialist', 'Answer 25 questions correctly in any one category.'],
+  ['legendary-knowledge', 'Legendary Knowledge', 'Answer ten questions correctly in each of five categories.'],
+  ['supreme-beekeeper', 'Supreme Beekeeper', 'Reach level 21 and become a Master Beekeeper.'],
 ] as const;
+
+type AchievementKey = typeof achievementCatalog[number][0];
+
+export function achievementProgress(
+  id: AchievementKey, totals: Totals | null,
+  categoryStats: CategoryStat[], earned: boolean,
+) {
+  const best = totals?.best ?? 0;
+  const qualifying = totals?.eligible_matches ?? 0;
+  const correct = totals?.correct ?? 0;
+  const streak = totals?.longest_streak ?? 0;
+  const inCategories = (threshold: number) => categoryStats.filter(stat => stat.correct >= threshold).length;
+  const bestCategory = Math.max(0, ...categoryStats.map(stat => stat.correct));
+  const progress: Record<AchievementKey, readonly [number, number]> = {
+    'first-flight': [totals?.matches ?? 0, 1],
+    'perfect-hive': [Number(earned), 1],
+    'honey-hoarder': [totals?.lifetime_score ?? 0, 5000],
+    'encyclopedia': [inCategories(3), 10],
+    'dedicated-beekeeper': [streak, 7],
+    'warm-wings': [qualifying, 5],
+    'regular-forager': [qualifying, 25],
+    'hundred-flights': [qualifying, 100],
+    'sweet-start': [best, 300],
+    'golden-run': [best, 500],
+    'full-comb': [best, 600],
+    'quick-study': [correct, 25],
+    'seasoned-scout': [correct, 100],
+    'three-day-bloom': [streak, 3],
+    'specialist': [bestCategory, 25],
+    'legendary-knowledge': [inCategories(10), 5],
+    'supreme-beekeeper': [totals?.xp ?? 0, threshold(21)],
+  };
+  const [value, target] = progress[id];
+  return { value: earned ? target : Math.min(value, target), target };
+}

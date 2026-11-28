@@ -117,8 +117,10 @@ it('binds result ownership at match start and commits only one verified summary 
   expect((await (await classicPost(finish)).json()).saveStatus).toBe('pending');
   expect(state.record).not.toHaveBeenCalled();
   state.current.mockResolvedValue(state.user);
+  state.record.mockResolvedValue(['first-flight','perfect-hive']);
   const responses = await Promise.all(Array.from({length:4}, () => classicPost(finish).then(res => res.json())));
   expect(responses.map(result => result.saveStatus)).toEqual(['saved','saved','saved','saved']);
+  expect(responses.every(result => result.unlockedAchievements.join(',') === 'first-flight,perfect-hive')).toBe(true);
   expect(state.record).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
     id:game.id, userId:state.user.id, correct:7, incorrect:0, xp:expect.any(Number), durationMs:expect.any(Number),
   }));

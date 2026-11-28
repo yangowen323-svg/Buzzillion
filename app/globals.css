@@ -314,3 +314,12 @@ h1[tabindex]:focus { outline: none; }
   .account-menu summary { height:35px; width:44px; }
   .profile-nav a { font-size:12px; }
 }
+
+.result-unlocks { margin-top:14px; padding:10px; border:1px solid #655126; border-radius:8px; color:var(--accent); }
+.result-unlocks ul { display:flex; flex-wrap:wrap; justify-content:center; gap:5px 12px; margin-top:5px; color:var(--text); }
+.result-unlocks li { display:flex; gap:5px; align-items:center; }
+.result-unlocks svg { color:var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .player-progress { animation: progression-appear .24s ease-out; }
+  @keyframes progression-appear { from { opacity:.5; } to { opacity:1; } }
+}
