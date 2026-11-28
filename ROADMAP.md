@@ -15,7 +15,7 @@
 ## Phase 3 · Accounts and progression
 
 - Optional Supabase Auth and PostgreSQL with versioned migrations, private-by-default profiles, and guest mode.
-- Verified Classic history, lifetime stats, category mastery, UTC streaks, configurable XP and 15 achievements.
+- Verified Classic history, lifetime stats, category mastery, UTC streaks, configurable XP, and 17 achievements with saved progress and unlock notices.
 - Private guest-history import, account preferences, export and deletion.
 - Mocked Auth coverage, executable RLS and transaction tests on PostgreSQL via PGlite, and responsive browser smoke tests.
 

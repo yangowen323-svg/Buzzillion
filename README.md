@@ -10,7 +10,7 @@ Buzzillion is an unofficial Bee Swarm Simulator trivia game. In Classic, answer 
 
 - **Classic trivia.** Submit an answer or alias, see scoring breakdowns, and filter by category or difficulty.
 - **Offline question bank.** Play from 128 reviewed questions across ten categories and five difficulty levels. Classic also ships a fallback seed bank.
-- **Guest and account play.** Keep guest progress in your browser. Optional Supabase accounts add verified match history, private-by-default profiles, XP, streaks, and 15 achievements.
+- **Guest and account play.** Keep guest progress in your browser. Optional Supabase accounts add verified match history, private-by-default profiles, XP, streaks, and 17 achievements.
 - **Wiki tooling.** Import reviewed facts offline, refresh wiki revisions through the CLI, and generate versioned snapshots with provenance and rejection reports.
 
 **Stack** · Next.js and React, TypeScript, Tailwind CSS, Framer Motion, Lucide, Zod, Supabase Auth and PostgreSQL, Vitest, Playwright.
@@ -34,12 +34,12 @@ Rarity weights for generated questions come from a stable ordering of answer IDs
 
 ## Phase 3 · Accounts and progression
 
-An optional Supabase project adds email/password accounts, a private player profile with statistics, paginated history, 15 achievements, and account export and deletion. Confirm your email and choose a username before starting a match you want saved. You can opt into a public link at `/players/<username>`. Public links show the username, geometric avatar and account join date. Account statistics, achievements, preferences and history remain private.
+An optional Supabase project adds email/password accounts, a private player profile with statistics, paginated history, 17 achievements, and account export and deletion. Confirm your email and choose a username before starting a match you want saved. You can opt into a public link at `/players/<username>`. Public links show the username, geometric avatar and account join date. Account statistics, achievements, preferences and history remain private.
 
 ### Configure Supabase
 
 1. Create a Supabase project or use the local Supabase CLI with Docker. For local development run `supabase start` and use the project URL and keys from `supabase status`. The local email templates are included.
-2. Apply the SQL in `supabase/migrations`. For a new local stack use `supabase db reset` to rebuild the disposable local database. For a hosted project use `supabase link --project-ref YOUR_PROJECT_REF` and `supabase db push`. The app uses ordinary Auth, Postgres and PostgREST, with no paid features required.
+2. Apply the SQL in `supabase/migrations`. For a new local stack use `supabase db reset` to rebuild the disposable local database. For a hosted project use `supabase link --project-ref YOUR_PROJECT_REF` and `supabase db push`. Apply the achievement migration before deploying this version. The app uses ordinary Auth, Postgres and PostgREST, with no paid features required.
 3. Copy `.env.example` to `.env.local` and set the variables below. Restart the Next.js process. Use HTTPS for a hosted app.
 4. In Supabase Auth, enable the email provider and confirmation. Set **Site URL** to the app origin. Allow `<origin>/auth/callback` and `<origin>/auth/callback?flow=recovery`. Copy the email templates in `supabase/templates` into the hosted Confirmation and Recovery templates. The token-hash links work when the email opens on a different browser. The bundled Supabase email service is restricted to authorized recipients. Configure an SMTP provider to send production mail to other users. [Supabase email delivery](https://supabase.com/docs/guides/auth/auth-smtp)
 5. For optional Google OAuth, enable and configure Google in Supabase Auth, register the Supabase callback URL shown by the provider settings in Google Cloud, then set `BUZZILLION_GOOGLE_AUTH=true`. The app receives the final PKCE callback at `/auth/callback`. [Supabase Google setup](https://supabase.com/docs/guides/auth/social-login/auth-google)
@@ -56,19 +56,19 @@ An optional Supabase project adds email/password accounts, a private player prof
 ### Statistics, XP and imported history
 
 - Verified Classic results are written once from the server after accepting the final results transition. Accuracy is correct rounds divided by seven per match. Skips and timeouts count as incorrect rounds. A guess retried within a round does not count as an extra round.
-- XP uses a configurable completion + difficulty + performance formula. A match needs at least one correct answer to earn XP, advance qualifying-match milestones or count toward a streak. Daily streaks use UTC. See the [architecture](ARCHITECTURE.md) for progression thresholds and the security model.
+- XP uses a configurable completion + difficulty + performance formula. A match needs at least one correct answer to earn XP, advance qualifying-match milestones or count toward a streak. Daily streaks use UTC. The achievement collection displays saved progress, and newly unlocked achievements appear after verified Classic results. Existing accounts receive the two new achievements if their persisted totals qualify. See the [architecture](ARCHITECTURE.md) for progression thresholds and the security model.
 - **Import this browser** in Account settings saves its preferences and up to 100 guest matches in a private, unverified archive. Imported matches never enter verified totals or achievements. Saved preferences can be applied to any browser through Account settings. The lobby’s quick settings affect the current browser.
 - **Export account data** downloads a JSON file. Account deletion requires a recent sign-in and typed confirmation. It removes the Auth user and associated rows. Browser-local guest history and preferences remain on that device.
 - In-flight matches are process-local, so run one Next.js instance for Classic or use sticky routing. After 30 minutes of inactivity, 24 hours total, or a process restart, a match expires. A completed result awaiting a failed database write can be retried from its results screen while the session exists.
 
 ### Phase 3 verification
 
-ESLint and TypeScript passed. All 34 Vitest tests passed, including the migration on PostgreSQL through PGlite, RLS and role grants, replay-safe statistics and achievements, and mocked Auth HTTP and session flows. The 128-question validation and production build passed. Seven Playwright cases passed at 1440 × 900 and 412 × 839. The repeated mobile timer check was intentionally skipped. Browser runs used Chromium 158 and covered real guest rounds plus account UI with mocked responses. Browser bundles were checked for private question data and the privileged environment variable. A live Supabase project was unavailable, so hosted Auth, SMTP, OAuth, and PostgREST were not verified end to end.
+ESLint and TypeScript passed. All 35 Vitest tests passed, including the migration on PostgreSQL through PGlite, RLS and role grants, replay-safe statistics and achievements, and mocked Auth HTTP and session flows. The 128-question validation and production build passed. Nine Playwright cases passed at 1440 × 900 and 412 × 839. The repeated mobile timer check was intentionally skipped. Browser runs used Chromium 158 and covered real guest rounds plus account UI with mocked responses. Browser bundles were checked for private question data and the privileged environment variable. A live Supabase project was unavailable, so hosted Auth, SMTP, OAuth, and PostgREST were not verified end to end.
 
 | Local performance check | Cold | Warm p50 | Warm p95 |
 | --- | ---: | ---: | ---: |
 | Production guest Classic start | 170.09 ms | 6.46 ms | 14.58 ms |
-| Verified match transaction on PGlite | 32.62 ms | 2.29 ms | 11.16 ms |
+| Verified match transaction with unlock receipt on PGlite | 23.17 ms | 1.57 ms | 4.24 ms |
 
 Each measurement used 40 sequential warm samples after one cold operation. The PostgreSQL timing is for local PGlite, excluding hosted service network latency.
 

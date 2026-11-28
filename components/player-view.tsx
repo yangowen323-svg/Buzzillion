@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Award, CircleCheck, Download, Flame, History, LockKeyhole, Settings2, Target, Trophy } from 'lucide-react';
 import { avatars, type Match, type PlayerData, type Preferences, type Profile, type Viewer } from '@/lib/account/contracts';
-import { achievementCatalog, classification, levelForXp } from '@/lib/account/progression';
+import { achievementCatalog, achievementProgress, classification, levelForXp } from '@/lib/account/progression';
 import { categories } from '@/lib/game/schema';
 import { loadSave, writeSave } from '@/lib/progression';
 import { accountRequest } from './account-client';
@@ -177,7 +177,7 @@ export function PlayerView({ section }: { section: Section }) {
   }, [section, page, refresh]);
   const reload = () => { setError(''); setRefresh(value => value + 1); };
   const changePage = (next: number) => { setData(undefined); setError(''); setPage(next); };
-  return <AccountFrame>
+  return <AccountFrame reducedMotion={viewer?.state === 'account' && viewer.preferences?.reducedMotion}>
     {error ? <section className="panel player-panel"><h1>Account unavailable</h1><p className="subheading" role="alert">{error}</p>
       <button className="secondary account-spaced" onClick={reload}>Retry</button></section>
       : !viewer ? <p className="account-notice" role="status">Loading your account…</p>
@@ -209,8 +209,13 @@ export function PlayerView({ section }: { section: Section }) {
           </> : <section className="panel player-panel"><h1>Achievements</h1><p className="subheading">{data.achievements.length} of {achievementCatalog.length} earned</p>
             <ul className="achievement-grid">{achievementCatalog.map(([id, name, description]) => {
               const award = data.achievements.find(achievement => achievement.key === id);
+              const { value, target } = achievementProgress(id, data.totals, data.categories, !!award);
               return <li key={id} data-earned={!!award}><span className="mode-icon classic">{award ? <Award size={20} /> : <LockKeyhole size={18} />}</span>
-                <h2>{name}</h2><p>{description}</p><small>{award ? `Earned ${date(award.earned_at)}` : 'Locked'}</small></li>;
+                <h2>{name}</h2><p>{description}</p>
+                {award ? <small>Earned {date(award.earned_at)}</small> : <>
+                  <progress className="player-progress" aria-label={`${name} progress`} value={value} max={target} />
+                  <small>{value.toLocaleString()} / {target.toLocaleString()}</small>
+                </>}</li>;
             })}</ul></section>}
       </>}
   </AccountFrame>;

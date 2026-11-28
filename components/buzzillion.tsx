@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import Image from 'next/image';
 import Link from 'next/link';
 import { AccountMenu } from './account-menu';
+import { achievementCatalog } from '@/lib/account/progression';
 import type { SaveStatus } from '@/lib/account/completion';
 import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import {
@@ -14,7 +15,7 @@ import { remainingSeconds, ROUND_COUNT, ROUND_MS, type GameCommand, type PublicG
 import { categories, generatedDifficulty, type QuestionFilters } from '@/lib/game/schema';
 import { emptySave, loadSave, recordMatch, writeSave, type Save } from '@/lib/progression';
 
-type ClassicView = PublicGame & { saveStatus?: SaveStatus };
+type ClassicView = PublicGame & { saveStatus?: SaveStatus; unlockedAchievements?: readonly string[] };
 type Screen = 'lobby' | 'game' | 'stats';
 type Modal = 'help' | 'settings' | 'leave' | 'filters';
 type Action = GameCommand | { type: 'start'; filters?: QuestionFilters };
@@ -114,6 +115,8 @@ function Gameplay({ game, seconds, busy, missed, reducedMotion, command, start, 
     if (answer.trim() && !busy && seconds > 0) command({ type: 'submit', answer: answer.trim() });
   };
 
+  const unlocked = achievementCatalog.filter(([id]) => game.unlockedAchievements?.includes(id));
+
   if (game.phase === 'results') return <section className="play-shell results-shell">
     <button className="text-button back" onClick={leave}><ArrowLeft size={16} /> Lobby</button>
     <div className="panel result-summary">
@@ -123,6 +126,11 @@ function Gameplay({ game, seconds, busy, missed, reducedMotion, command, start, 
       <motion.div initial={animate && { opacity: 0, scale: .9 }} animate={{ opacity: 1, scale: 1 }} className="result-score">{game.score}<span> / 700 pts</span></motion.div>
       <div className="result-actions"><button className="primary" onClick={start} disabled={busy}><Play size={16} fill="currentColor" /> Play again</button><button className="secondary" onClick={leave}>Back to lobby</button></div>
       {game.saveStatus === 'saved' && <p>Saved to your <Link className="account-inline-link" href="/profile">player profile</Link>.</p>}
+      <div role="status" aria-live="polite">{unlocked.length > 0 && <motion.div className="result-unlocks"
+        initial={animate && { opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24 }}>
+        <strong>{unlocked.length === 1 ? 'Achievement unlocked' : 'Achievements unlocked'}</strong>
+        <ul>{unlocked.map(([id, name]) => <li key={id}><Trophy size={15} aria-hidden="true" />{name}</li>)}</ul>
+      </motion.div>}</div>
       {game.saveStatus === 'pending' && <div className="result-save" role="status"><p>Your account result is waiting to sync. Stay signed in and retry.</p>
         <button className="text-button" onClick={() => command({ type: 'next' })} disabled={busy}>Retry saving result</button></div>}
     </div>

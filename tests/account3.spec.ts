@@ -21,7 +21,7 @@ test('mocked profile renders charts, paginated history, collection and settings'
     if (!params.has('part')) return route.fulfill({json:{state:'account',profile,preferences:{sound:false,reducedMotion:true}}});
     if (params.get('part') === 'history' && params.get('page') === '2') partTwo = true;
     return route.fulfill({json:{
-      totals:{matches:2,best:510,lifetime_score:900,correct:11,incorrect:3,xp:190,streak:2,longest_streak:2,last_play_day:'2026-11-28'},
+      totals:{matches:2,eligible_matches:2,best:510,lifetime_score:900,correct:11,incorrect:3,xp:190,streak:2,longest_streak:2,last_play_day:'2026-11-28'},
       categories:[{category:'Bees',correct:6,total:7}], achievements:[{key:'first-flight',earned_at:'2026-11-28T00:00:00Z'}],
       matches:[summary], guest:[], hasMore:params.get('part') === 'history' && params.get('page') === '1',
     }});
@@ -37,8 +37,29 @@ test('mocked profile renders charts, paginated history, collection and settings'
   expect(partTwo).toBe(true);
   await page.getByRole('link', {name:'Achievements', exact:true}).click();
   await expect(page.getByRole('heading', {name:'First Flight'})).toBeVisible();
-  await expect(page.getByText('1 of 15 earned')).toBeVisible();
+  await expect(page.getByText('1 of 17 earned')).toBeVisible();
+  const mastery = page.getByRole('progressbar', {name:'Supreme Beekeeper progress'});
+  await expect(mastery).toHaveAttribute('value','190');
+  await expect(mastery).toHaveAttribute('max','21000');
   await page.getByRole('link', {name:'Account settings', exact:true}).click();
   await expect(page.getByRole('link', {name:'Export account data'})).toBeVisible();
   await expect(page.getByRole('button', {name:'Import this browser'})).toBeVisible();
+});
+
+test('renders a verified unlock on the results screen', async ({ page }) => {
+  await page.route('**/api/classic', async route => {
+    const response = await route.fetch();
+    const game = await response.json();
+    if (game.phase !== 'results') return route.fulfill({ response });
+    return route.fulfill({ response, json:{...game,saveStatus:'saved',unlockedAchievements:['first-flight']} });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name:'Play Classic', exact:true }).click();
+  for (let round = 1; round <= 7; round++) {
+    await expect(page.getByText(`Round ${round} / 7`, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name:'Skip question' }).click();
+    await page.getByRole('button', { name:round === 7 ? 'See results' : 'Next question' }).click();
+  }
+  await expect(page.getByText('Achievement unlocked', { exact:true })).toBeVisible();
+  await expect(page.getByText('First Flight', { exact:true })).toBeVisible();
 });

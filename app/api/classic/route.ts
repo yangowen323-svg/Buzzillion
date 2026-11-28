@@ -54,7 +54,9 @@ export async function POST(request: Request) {
         }
       } catch { /* The results remain available and the browser can retry. */ }
     }
-    return json({ ...match.view, saveStatus });
+    return json({ ...match.view, saveStatus,
+      ...(saveStatus === 'saved' && { unlockedAchievements: match.completion.unlockedAchievements }),
+    });
   } catch (error) {
     if (error instanceof SyntaxError) return problem('Invalid game action.', 400);
     if (error instanceof RangeError) return problem('Game action is too large.', 413);

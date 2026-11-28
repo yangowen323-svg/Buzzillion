@@ -30,6 +30,7 @@ beforeAll(async () => {
     grant execute on function auth.uid() to authenticated, anon;
   `);
   await db.exec(await readFile(new URL('../supabase/migrations/20261128000100_accounts.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261128000200_achievement_progress.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users values ($1),($2)', [alice, bob]);
   await db.query("insert into public.profiles(user_id,username,visibility) values ($1,'alpha','private'), ($2,'bravo','public')", [alice, bob]);
 }, 30_000);
@@ -70,6 +71,25 @@ describe('PostgreSQL migration on PGlite', () => {
       expect((await db.query('select * from public.player_matches')).rows).toEqual([]);
       expect((await db.query('select * from public.player_totals')).rows).toEqual([]);
     });
+  });
+
+  it('returns the same match-scoped unlocks on retries and keeps rewards owner-only', async () => {
+    const replay = (id: number, owner = alice) => db.query(
+      'select public.record_classic_rewards($1,$2,600,7,0,$3,$4,$5,20000,125) as unlocks',
+      [owner, match(id), 'Expert', points, '2026-11-29T00:00:00Z'],
+    );
+    await as('authenticated', async () => {
+      await expect(replay(31)).rejects.toThrow(/permission denied/);
+    });
+    await db.query('update public.player_totals set xp=20900 where user_id=$1', [alice]);
+    await as('service_role', async () => {
+      const results = await Promise.all([replay(31), replay(31), replay(32)]);
+      expect(results.map(r => r.rows[0])).toEqual([
+        { unlocks: ['supreme-beekeeper'] }, { unlocks: ['supreme-beekeeper'] }, { unlocks: ['honey-hoarder'] },
+      ]);
+      await expect(replay(31, bob)).rejects.toThrow(/owner mismatch/);
+    });
+    expect((await db.query('select xp::int from public.player_totals where user_id=$1', [alice])).rows).toEqual([{ xp: 21150 }]);
   });
 
   it('isolates imported history and cascades account deletion', async () => {

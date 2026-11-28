@@ -53,7 +53,7 @@ export async function playerData(db: SupabaseClient, id: string, part: 'overview
       guest: guest ? guestRows(checked(guest)) : [], hasMore: rows.length > size };
   }
   const [totals, categories, achievements, games] = await Promise.all([
-    db.from('player_totals').select('matches,best,lifetime_score,correct,incorrect,xp,streak,longest_streak,last_play_day').eq('user_id', id).maybeSingle(),
+    db.from('player_totals').select('matches,eligible_matches,best,lifetime_score,correct,incorrect,xp,streak,longest_streak,last_play_day').eq('user_id', id).maybeSingle(),
     db.from('player_categories').select('category,correct,total').eq('user_id', id),
     db.from('player_achievements').select('key,earned_at').eq('user_id', id).order('earned_at', { ascending: false }),
     matchPage(db, id, 0, 8),
@@ -81,10 +81,10 @@ export async function exportPlayer(db: SupabaseClient, id: string) {
 export type VerifiedMatch = ReturnType<typeof summarizeMatch> & { id: string; userId: string; completedAt: string; durationMs: number };
 
 export async function recordVerifiedMatch(match: VerifiedMatch) {
-  const result = await database(true).rpc('record_classic', {
+  const result = await database(true).rpc('record_classic_rewards', {
     p_user: match.userId, p_id: match.id, p_score: match.score, p_correct: match.correct, p_incorrect: match.incorrect,
     p_difficulty: match.difficulty, p_categories: match.category, p_completed_at: match.completedAt,
     p_duration_ms: match.durationMs, p_xp: match.xp,
   });
-  checked<boolean>(result, 'Match persistence failed.');
+  return checked<string[]>(result, 'Match persistence failed.');
 }
