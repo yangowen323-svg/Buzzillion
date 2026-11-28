@@ -1,5 +1,6 @@
 'use client';
 
+import { RankedProfile } from './ranked-profile';
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -88,6 +89,7 @@ function Overview({ profile, data }: { profile: Profile; data: PlayerData }) {
       </section>
     </div>
     <MultiplayerSummary/>
+    <RankedProfile/>
   </>;
 }
 
@@ -113,7 +115,7 @@ function ProfileForm({ profile, finish }: { profile?: Profile; finish: () => voi
       {avatars.map(color => <label key={color} className="avatar-choice"><input type="radio" name="avatar" value={color}
         checked={avatar === color} onChange={() => setAvatar(color)} aria-label={color} /><Avatar color={color} size={41} /></label>)}
     </fieldset>
-    <label>Profile visibility<select name="visibility" defaultValue={profile?.visibility ?? 'private'}><option value="private">Private</option><option value="public">Public identity</option></select></label>
+    <label>Profile visibility<select name="visibility" defaultValue={profile?.visibility ?? 'private'}><option value="private">Private</option><option value="public">Public profile and leaderboards</option></select></label>
     <p className="subheading">Public profiles show your username, avatar and join date. Match history and account statistics stay private.</p>
     {error && <p className="error" role="alert">{error}</p>}{notice && <p className="account-notice" role="status">{notice}</p>}
     <button className="primary" disabled={busy}>{profile ? 'Save profile' : 'Create profile'} <CircleCheck size={17} /></button>

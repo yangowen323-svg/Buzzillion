@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 
+const mockPort = Number(process.env.BUZZ_FIXTURE_SUPABASE_PORT ?? 3128);
+const appPort = Number(process.env.BUZZ_FIXTURE_NEXT_PORT ?? 3129);
 const db = await PGlite.create();
 await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
   create schema auth; create table auth.users(id uuid primary key);
@@ -11,19 +13,23 @@ await db.exec(`create role anon; create role authenticated; create role service_
 for (const name of (await readdir('supabase/migrations')).sort()) {
   await db.exec(await readFile('supabase/migrations/' + name, 'utf8'));
 }
+await db.exec("update public.queue_rules set target_players=2,max_players=2 where mode='casual'; update public.queue_rules set min_players=2,target_players=2,max_players=2 where mode='ranked'");
 const users = new Map<string, object>();
 const rpc = {
   mp_gate: ['p_key', 'p_max', 'p_seconds'],
   mp_cleanup: [],
   mp_create: ['p_actor', 'p_guest', 'p_name', 'p_code', 'p_request', 'p_settings'],
   mp_action: ['p_actor', 'p_guest', 'p_action', 'p_room', 'p_data'],
+  queue_action: ['p_actor', 'p_guest', 'p_action', 'p_data'],
+  queue_cleanup: [],
+  leaderboard_read: ['p_metric','p_category','p_prefix','p_username','p_page'],
 };
-function jwt(id: string) {
+function jwt(id: string, guest: boolean) {
   const b = (d: object) => Buffer.from(JSON.stringify(d)).toString('base64url');
   return (
     b({ alg: 'HS256', typ: 'JWT' }) +
     '.' +
-    b({ sub: id, role: 'authenticated', is_anonymous: true, exp: Math.floor(Date.now() / 1000) + 3600 }) +
+    b({ sub: id, role: 'authenticated', is_anonymous: guest, exp: Math.floor(Date.now() / 1000) + 3600 }) +
     '.c2ln'
   );
 }
@@ -34,20 +40,33 @@ const mock = createServer(async (req, res) => {
     res.end(JSON.stringify(data));
   };
   try {
-    const path = new URL(req.url ?? '/', 'http://localhost').pathname;
-    if (req.method === 'POST' && path === '/auth/v1/signup') {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const path = url.pathname;
+    async function readInput() {
+      const chunks: Buffer[] = [];
+      for await (const part of req) chunks.push(part);
+      return JSON.parse(Buffer.concat(chunks).toString());
+    }
+    const guest = path === '/auth/v1/signup';
+    const password = path === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password';
+    if (req.method === 'POST' && (guest || password)) {
+      const input = guest ? null : await readInput();
+      if (input && (!/^rank\d{1,8}@example\.test$/.test(input.email) || input.password !== 'test-fixture-passphrase'))
+        return respond(401,{message:'Fixture identity unavailable'});
       const id = randomUUID();
       const user = {
         id,
         aud: 'authenticated',
         role: 'authenticated',
-        is_anonymous: true,
+        is_anonymous: guest,
+        ...(guest ? {} : {email:input.email,email_confirmed_at:new Date().toISOString()}),
         app_metadata: {},
         user_metadata: {},
         created_at: new Date().toISOString(),
       };
       await db.query('insert into auth.users values ($1)', [id]);
-      const token = jwt(id);
+      if (!guest) await db.query('insert into public.profiles(user_id,username) values($1,$2)',[id,input.email.split('@')[0]]);
+      const token = jwt(id,guest);
       users.set(token, user);
       return respond(200, {
         user,
@@ -68,9 +87,7 @@ const mock = createServer(async (req, res) => {
       Object.hasOwn(rpc, entry) &&
       req.headers.authorization === 'Bearer ' + service
     ) {
-      const chunks: Buffer[] = [];
-      for await (const part of req) chunks.push(part);
-      const data = JSON.parse(Buffer.concat(chunks).toString());
+      const data = await readInput();
       const params = rpc[entry as keyof typeof rpc].map((name) =>
         typeof data[name] === 'object' && data[name] !== null ? JSON.stringify(data[name]) : data[name],
       );
@@ -87,16 +104,16 @@ const mock = createServer(async (req, res) => {
     return respond(400, { message: failure.message, code: failure.code });
   }
 });
-await new Promise<void>((resolve) => mock.listen(3128, '127.0.0.1', resolve));
+await new Promise<void>((resolve) => mock.listen(mockPort, '127.0.0.1', resolve));
 const next = spawn(
   process.execPath,
-  ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '3129'],
+  ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(appPort)],
   {
     stdio: 'inherit',
     env: {
       ...process.env,
-      BUZZILLION_APP_ORIGIN: 'http://127.0.0.1:3129',
-      SUPABASE_URL: 'http://127.0.0.1:3128',
+      BUZZILLION_APP_ORIGIN: 'http://127.0.0.1:' + appPort,
+      SUPABASE_URL: 'http://127.0.0.1:' + mockPort,
       SUPABASE_PUBLISHABLE_KEY: 'fixture-only-publishable',
       SUPABASE_SERVICE_ROLE_KEY: service,
     },

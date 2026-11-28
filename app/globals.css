@@ -345,3 +345,42 @@ h1[tabindex]:focus { outline: none; }
 .mp-podium { display:flex; flex-wrap:wrap; gap:7px; margin:13px 0; }
 .mp-podium li { flex:1 1 110px; border:1px solid var(--border); border-radius:8px; padding:10px; display:grid; gap:4px; overflow-wrap:anywhere; }
 @media (max-width:720px) { .mp-layout { grid-template-columns:1fr; } }
+
+/* Public matchmaking, divisions and standings */
+.competitive-heading { display:flex; align-items:end; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+.competitive-heading h1 { margin:0; }
+.competitive-heading .secondary { flex:none; }
+.competitive-cards { margin-block-start:1.5rem; }
+.competitive-card { display:flex; flex-direction:column; align-items:flex-start; min-height:20rem; }
+.competitive-card .account-form { width:100%; margin-top:auto; padding-top:1rem; }
+.competitive-card > .competitive-actions { margin-top:auto; padding-top:1rem; }
+.competitive-card h2 { margin:.75rem 0 .3rem; font-size:1.65rem; }
+.competitive-icon { display:grid; width:52px; height:52px; place-items:center; color:#f5c542; border:1px solid #574525; border-radius:16px; background:#201b12; }
+.competitive-rule,.competitive-actions { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; }
+.competitive-rule { color:#c4c4cd; margin-top:1rem; font-size:.86rem; }
+.competitive-rule svg { color:#f5c542; }
+.competitive-search { max-width:38rem; }
+.competitive-search .mp-timer { margin:.8rem 0; }
+.competitive-rating { display:flex; align-items:center; gap:1rem; margin-block:1rem; padding:.8rem 1rem; border:1px solid #514326; border-radius:14px; background:#19170f; }
+.competitive-rating strong { color:#f5e4b2; }
+.rank-emblem { flex:none; display:block; }
+.rank-collection { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; list-style:none; padding:0; }
+.rank-collection h2 { margin:.9rem 0 .25rem; font-size:1.15rem; }
+.rank-placement { width:min(100%,27rem); height:.65rem; margin-bottom:.75rem; accent-color:#f5c542; }
+.rating-graph { max-width:30rem; margin:1rem 0; }
+.rating-graph figcaption { color:#96969f; font-size:.85rem; }
+.rating-graph svg { width:100%; display:block; }
+.rating-graph svg path { stroke:#36363e; }
+.rating-graph svg polyline { stroke:#f5c542; }
+.rating-graph svg circle { fill:#f5c542; }
+.board-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr)); align-items:end; gap:.75rem; margin-top:0; }
+.board-filters input,.board-filters select { width:100%; min-width:0; }
+.board-wrap { overflow-x:auto; }
+.board-table { width:100%; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums; }
+.board-table td,.board-table th { border-bottom:1px solid #2a2a32; padding:.75rem .45rem; }
+.board-table thead th { color:#a5a5af; font-size:.8rem; }
+.board-table td:last-child,.board-table thead th:last-child { text-align:right; }
+.board-player { display:inline-flex; align-items:center; gap:.55rem; overflow-wrap:anywhere; text-decoration:none; }
+.board-player:hover { color:#f5c542; }
+@media(max-width:680px) { .rank-collection { grid-template-columns:repeat(2,minmax(0,1fr)); } .competitive-card { min-height:0; } }
+@media(max-width:340px) { .board-player .player-avatar { display:none; } }

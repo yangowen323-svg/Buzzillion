@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AchievementAward, CategoryStat, GuestMatch, Match, PlayerData, Preferences, Profile, Totals } from '../account/contracts';
 import type { summarizeMatch } from '../account/progression';
+import { exportRanked } from './ranked';
 import { database } from './supabase';
 import type { MultiplayerResult, MultiplayerStats } from '../multiplayer/contracts';
 
@@ -77,8 +78,8 @@ export async function multiplayerData(db: SupabaseClient, id: string) {
 }
 
 export async function exportPlayer(db: SupabaseClient, id: string) {
-  const [profile, preferences, overview, guest, multiplayer] = await Promise.all([
-    profileFor(db, id), preferencesFor(db, id), playerData(db, id, 'overview', 1), guestPage(db, id), multiplayerData(db,id),
+  const [profile, preferences, overview, guest, multiplayer, ranked] = await Promise.all([
+    profileFor(db, id), preferencesFor(db, id), playerData(db, id, 'overview', 1), guestPage(db, id), multiplayerData(db,id), exportRanked(id),
   ]);
   const matches: Match[] = [];
   const pageSize = 500;
@@ -93,7 +94,7 @@ export async function exportPlayer(db: SupabaseClient, id: string) {
     roomMatches.push(...page);
     if(page.length<pageSize)break;
   }
-  return { profile, preferences, matches, multiplayer:{stats:multiplayer.stats,matches:roomMatches}, totals: overview.totals, categories: overview.categories,
+  return { profile, preferences, matches, ranked, multiplayer:{stats:multiplayer.stats,matches:roomMatches}, totals: overview.totals, categories: overview.categories,
     achievements: overview.achievements, verifiedPlayDays: [...new Set(matches.filter(match => match.correct > 0)
       .map(match => new Date(match.completed_at).toISOString().slice(0, 10)))].sort(), importedGuestHistory: guestRows(checked(guest)) };
 }
