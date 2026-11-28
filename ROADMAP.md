@@ -19,12 +19,18 @@
 - Private guest-history import, account preferences, export and deletion.
 - Mocked Auth coverage, executable RLS and transaction tests on PostgreSQL via PGlite, and responsive browser smoke tests.
 
+## Phase 4 · Private multiplayer
+
+- Invite-only 2–12 player rooms with guest or account membership, ready states, host settings and reconnect.
+- PostgreSQL-owned round transitions and scoring, with RLS-protected Realtime invalidations and polling recovery.
+- Private multiplayer result history and conservative daily XP rewards in distinct account statistics.
+
 ## Later work
 
 | Feature | Proposed scope |
 | --- | --- |
 | Knowledge expansion | Review more complete groups of quests, stickers, crafting recipes, drop tables, and ability relationships. Expand toward 500 questions where the evidence supports distinct prompts and complete answer sets. |
 | Enhanced and Daily Challenge | Add longer or rotating question sets with their own explicit rules. |
-| Multiplayer | Add rooms, reconnect handling and shared authoritative session storage. |
+| Ranked multiplayer | Consider public matchmaking and ranked play after evaluating private-room integrity and operating limits. |
 | Operational hardening | Verify a deployed Supabase instance, exercise retries under multi-instance load, and add durable in-flight state where needed. |
 | Rarity calibration | Version the scoring model and evaluate measured guess frequency once enough eligible observations exist. |

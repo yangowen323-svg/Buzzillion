@@ -5,7 +5,7 @@ import { chooseBank, sampleQuestions, type QuestionRepository } from './question
 
 let bank: Promise<ReturnType<typeof chooseBank>> | undefined;
 
-function loadBank() {
+export function loadBank() {
   bank ??= readFile(join(process.cwd(), 'data/wiki/questions.v1.json'), 'utf8')
     .then(bytes => chooseBank(JSON.parse(bytes)))
     .catch(() => chooseBank(undefined));

@@ -74,8 +74,9 @@ function Lobby({ onStart, onFilters, filterActive, busy, best }: { onStart: () =
           <button className="card-action" onClick={onStart} disabled={busy} aria-label="Start Classic from game modes">Play now <ArrowRight size={16} /></button>
         </article>
         {previews.map(({ title, description, icon: Icon, color }) => <article className="mode-card" key={title}>
-          <div className="mode-top"><span className={`mode-icon ${color}`}><Icon size={20} /></span><span className="badge">COMING SOON</span></div>
+          <div className="mode-top"><span className={`mode-icon ${color}`}><Icon size={20} /></span><span className="badge">{title === 'Multiplayer' ? 'PRIVATE ROOMS' : 'COMING SOON'}</span></div>
           <h3>{title}</h3><p>{description}</p>
+          {title === 'Multiplayer' && <Link href="/multiplayer" className="card-action">Open multiplayer <ArrowRight size={16}/></Link>}
         </article>)}
       </div>
     </section>
