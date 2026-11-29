@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add The First Bloom, an unscheduled 60-day season with 50 free reward levels, archived standings, and optional Ranked soft resets.
+- Add the UTC Daily Challenge, mission rotations, nine verified achievements, and 50 original cosmetics with persistent equip slots.
+- Add administrator tools for season schedules, rewards, missions, cosmetics, and transaction logs.
+
 - Add Solo, Private, and Casual Enhanced play with six abilities, energy, three-ability loadouts, streak scoring, and ten Enhanced achievements.
 - Add separate Enhanced match history, statistics, daily XP, and account export fields.
 

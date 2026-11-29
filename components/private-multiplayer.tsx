@@ -18,6 +18,8 @@ import { divisionIndex, divisions } from '@/lib/competitive/contracts';
 import { RankEmblem } from './rank-emblem';
 import { AccountFrame } from './account-frame';
 import { EnhancedBreakdown, EnhancedControls, LoadoutPicker, saveGuestLoadout } from './enhanced-controls';
+import { CosmeticRankTrim, CosmeticReveal, cosmeticThemeStyle } from './cosmetic-art';
+import { useCosmeticPresentation } from './use-cosmetics';
 
 const path = '/api/multiplayer';
 const storage = 'buzzillion:private-room';
@@ -336,11 +338,13 @@ function Round({
   seconds,
   busy,
   send,
+  reveal,
 }: {
   room: RoomView;
   seconds: number;
   busy: boolean;
   send: (cmd: RoomCommand) => void;
+  reveal?: string;
 }) {
   const [answer, setAnswer] = useState('');
   const me = room.members.find((member) => member.id === room.me);
@@ -398,7 +402,7 @@ function Round({
         <EnhancedControls room={room} seconds={seconds} busy={busy} send={send} />
         {room.phase === 'reveal' && round && (
           <div className="account-spaced">
-            <h2>Round results</h2>
+            <h2>Round results</h2><CosmeticReveal id={reveal} />
             {room.enhanced ? <EnhancedBreakdown room={room} round={room.round} /> : <p className="subheading">
               You earned {round.scores.find((score) => score.id === room.me)?.points ?? 0} points.
             </p>}
@@ -431,7 +435,7 @@ function matchLabel(room: RoomView) {
   return room.enhanced ? 'PRIVATE ENHANCED' : 'PRIVATE MULTIPLAYER';
 }
 
-function Final({ room }: { room: RoomView }) {
+function Final({ room, rankTrim }: { room: RoomView; rankTrim?: string }) {
   const rating = room.rating;
   const tier = rating ? divisionIndex(rating.after) : 0;
   const podium = room.members.filter((member) => member.place > 0 && member.place <= 3);
@@ -441,7 +445,7 @@ function Final({ room }: { room: RoomView }) {
         <p className="eyebrow">{matchLabel(room)}</p>
         <h1>Final results</h1>
         {rating && <div className="competitive-rating">
-          <RankEmblem tier={tier}/>
+          <CosmeticRankTrim id={rankTrim}><RankEmblem tier={tier}/></CosmeticRankTrim>
           <div><strong>{divisions[tier].label} · {rating.after} rating</strong>
             <p className="subheading">{rating.rated
               ? `${rating.after >= rating.before ? '+' : ''}${rating.after-rating.before} rating · ${Math.min(rating.placements,rating.placementTarget)}/${rating.placementTarget} placements`
@@ -498,6 +502,7 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom, solo = false, 
   enabled: boolean; invite: string; publicRoom?: string; solo?: boolean; enhanced?: boolean;
 }) {
   const router = useRouter();
+  const { equipped: equipment, reducedMotion } = useCosmeticPresentation(enabled);
   const [name, setName] = useState('');
   const [code, setCode] = useState(invite);
   const [settings, setSettings] = useState<RoomSettings>(enhanced ? { ...defaultSettings, enhanced: true, rounds: 10 } : defaultSettings);
@@ -678,7 +683,7 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom, solo = false, 
   }
 
   return (
-    <AccountFrame>
+    <AccountFrame reducedMotion={reducedMotion} style={cosmeticThemeStyle(equipment.theme)}>
       <p className="eyebrow">
         <Radio size={15} /> {room ? matchLabel(room) : solo ? 'SOLO ENHANCED' : publicRoom ? 'PUBLIC MATCH' : 'PRIVATE MULTIPLAYER'}
       </p>
@@ -820,9 +825,9 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom, solo = false, 
           {room.phase === 'lobby' ? (
             <Lobby key={JSON.stringify(room.settings)} room={room} busy={busy} send={send} />
           ) : room.phase === 'results' ? (
-            <Final room={room} />
+            <Final room={room} rankTrim={equipment.rank} />
           ) : (
-            <Round key={room.round} room={room} seconds={seconds} busy={busy} send={send} />
+            <Round key={room.round} room={room} seconds={seconds} busy={busy} send={send} reveal={equipment.reveal} />
           )}
         </>
       )}

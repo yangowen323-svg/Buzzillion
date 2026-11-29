@@ -31,6 +31,7 @@ export function AccountMenu({ enabled }: { enabled: boolean }) {
         <p className="account-name">@{viewer.profile.username}</p>
         <Link href="/profile">Profile</Link><Link href="/history">Match history</Link>
         <Link href="/achievements">Achievements</Link><Link href="/enhanced#enhanced-progress">Enhanced progress</Link>
+        <Link href="/season">Season and missions</Link><Link href="/cosmetics">Customize profile</Link>
         <Link href="/account/settings">Account settings</Link>
       </> : onboarding ? <Link href="/profile">Finish account setup</Link> : <>
         <Link href="/login">Sign in</Link><Link href="/register">Create account</Link>

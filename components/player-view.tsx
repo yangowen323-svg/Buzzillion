@@ -12,6 +12,8 @@ import type { MultiplayerResult, MultiplayerStats } from '@/lib/multiplayer/cont
 import { loadSave, writeSave } from '@/lib/progression';
 import { accountRequest } from './account-client';
 import { AccountFrame, Avatar } from './account-frame';
+import { CosmeticAvatar, CosmeticBanner, CosmeticTitle } from './cosmetic-art';
+import { useEquippedCosmetics } from './use-cosmetics';
 
 type Section = 'profile' | 'history' | 'achievements' | 'settings';
 const date = (value: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
@@ -52,6 +54,7 @@ function MultiplayerSummary() {
 }
 
 function Overview({ profile, data }: { profile: Profile; data: PlayerData }) {
+  const equipment = useEquippedCosmetics();
   const totals = data.totals;
   const xp = totals?.xp ?? 0;
   const level = levelForXp(xp);
@@ -64,11 +67,15 @@ function Overview({ profile, data }: { profile: Profile; data: PlayerData }) {
   ];
   return <>
     <section className="panel player-identity">
-      <div className="profile-line"><Avatar color={profile.avatar} size={78} /><div><h1>{profile.username}</h1>
+      <CosmeticBanner id={equipment.banner} />
+      <div className="profile-line"><CosmeticAvatar avatarId={equipment.avatar} frameId={equipment.frame}>
+        <Avatar color={profile.avatar} size={78} />
+      </CosmeticAvatar><div><h1>{profile.username}</h1><CosmeticTitle id={equipment.title} />
         <p className="subheading">{level.title} · Joined {date(profile.created_at)}</p></div></div>
       <div className="level-caption"><strong>Level {level.level}</strong><span>{level.progress} / {level.next} XP to next level</span></div>
       <progress className="player-progress" aria-label="XP to next level" value={level.progress} max={level.next} />
       <p className="subheading">{xp.toLocaleString()} total XP · {profile.visibility === 'public' ? 'Public profile' : 'Private profile'}</p>
+      <Link href="/cosmetics" className="account-inline-link">Customize profile <ArrowRight size={14} /></Link>
     </section>
     <dl className="profile-stats">{rows.map(([label, value]) => <div className="panel" key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <div className="profile-analytics">
@@ -116,7 +123,7 @@ function ProfileForm({ profile, finish }: { profile?: Profile; finish: () => voi
         checked={avatar === color} onChange={() => setAvatar(color)} aria-label={color} /><Avatar color={color} size={41} /></label>)}
     </fieldset>
     <label>Profile visibility<select name="visibility" defaultValue={profile?.visibility ?? 'private'}><option value="private">Private</option><option value="public">Public profile and leaderboards</option></select></label>
-    <p className="subheading">Public profiles show your username, avatar and join date. Match history and account statistics stay private.</p>
+    <p className="subheading">Public profiles show your username, equipped profile cosmetics, and join date. Match history stays private.</p>
     {error && <p className="error" role="alert">{error}</p>}{notice && <p className="account-notice" role="status">{notice}</p>}
     <button className="primary" disabled={busy}>{profile ? 'Save profile' : 'Create profile'} <CircleCheck size={17} /></button>
   </form>;
