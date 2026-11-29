@@ -1,4 +1,5 @@
 import 'server-only';
+import { betaOptions } from '@/lib/beta/config';
 import { cosmeticCatalog, defaultCosmeticPresentation, type CosmeticOwnership, type CosmeticPresentation,
   type CosmeticsView, type EquippedCosmetics } from '@/lib/cosmetics/catalog';
 import { database } from './supabase';
@@ -41,6 +42,8 @@ export async function cosmeticsPresentation(userId: string): Promise<CosmeticPre
 }
 
 export async function publicEquippedCosmetics(username: string): Promise<EquippedCosmetics> {
+  const beta = betaOptions();
+  if (!beta || beta.disabledFeatures.has('cosmetics')) return {};
   return checked(await database(true).rpc('cos_public_equipped', { p_username: username }));
 }
 

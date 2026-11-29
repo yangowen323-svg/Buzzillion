@@ -1,0 +1,35 @@
+.header {
+  display: flex;
+  align-items: center;
+  min-height: 68px;
+}
+.main {
+  padding-block: clamp(27px, 6vh, 65px) 35px;
+  max-width: 580px;
+}
+.panel {
+  padding: clamp(18px, 5.5vw, 34px);
+  border-color: #3e3728;
+}
+.panel h1 {
+  margin-bottom: 7px;
+  font-size: clamp(28px, 6vw, 42px);
+  line-height: 1.08;
+  letter-spacing: -.045em;
+}
+.form > label:first-child { margin-bottom: -7px; }
+.filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.message {
+  width: 100%;
+  min-height: 95px;
+  padding: 8px 10px;
+  border: 1px solid #414149;
+  border-radius: 7px;
+  background: #0f0f12;
+  font-size: 16px;
+  resize: vertical;
+}
+.footer { margin-top: 18px; }
+@media (max-width: 420px) {
+  .filters { grid-template-columns: 1fr; }
+}

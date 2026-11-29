@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { cosmeticById, cosmeticSlots, defaultCosmeticPresentation } from '@/lib/cosmetics/catalog';
 import { adminCosmetics, cosmeticsPresentation, cosmeticsView, guestCosmetics } from '@/lib/server/cosmetics';
 import { json, limit, problem, readJson, sameOrigin } from '@/lib/server/http';
+import { minute, rateGate } from '@/lib/server/operations';
 import { config, currentUser, database } from '@/lib/server/supabase';
 
 const query = z.object({ view: z.enum(['collection', 'equipped', 'admin']).default('collection') });
@@ -35,16 +36,22 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!config()) return problem('Accounts are offline.', 503);
+  const setup = config();
+  if (!setup) return problem('Accounts are offline.', 503);
   if (!sameOrigin(request)) return problem('Request origin could not be verified.', 403);
   try {
     const parsed = command.safeParse(await readJson(request));
     if (!parsed.success) return problem('Invalid cosmetics request.', 400);
     const user = await currentUser(request);
     if (!user) return problem('Sign in to continue.', 401);
-    if (!limit('cosmetics:write:' + user.id, 35, 60_000)) return problem('Too many changes. Try again in a minute.', 429);
     const data = parsed.data;
+    if (data.action === 'equip' && data.cosmeticId && !cosmeticById(data.cosmeticId, data.slot)) {
+      return problem('Choose a cosmetic that fits this slot.', 400);
+    }
     const db = database(true);
+    if (!await rateGate(db, setup.secretKey, 'cosmetics', [minute(data.action + ':' + user.id, data.action === 'setEnabled' ? 15 : 35)])) {
+      return problem('Too many changes. Try again in a minute.', 429);
+    }
     if (data.action === 'setEnabled') {
       const result = await db.rpc('cos_set_enabled', { p_user: user.id, p_cosmetic: data.cosmeticId, p_enabled: data.enabled });
       if (result.error) throw result.error;
@@ -52,9 +59,6 @@ export async function POST(request: Request) {
       if (result.data === 'missing') return problem('Cosmetic not found.', 404);
       if (result.data !== 'ok') return problem('Invalid cosmetic setting.', 400);
       return json({ cosmeticId: data.cosmeticId, enabled: data.enabled });
-    }
-    if (data.cosmeticId && !cosmeticById(data.cosmeticId, data.slot)) {
-      return problem('Choose a cosmetic that fits this slot.', 400);
     }
     const result = await db.rpc('cos_equip', { p_user: user.id, p_slot: data.slot, p_cosmetic: data.cosmeticId });
     if (result.error) throw result.error;

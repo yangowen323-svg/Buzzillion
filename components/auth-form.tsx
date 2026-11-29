@@ -13,8 +13,8 @@ const copy = {
   password: ['Choose a new password', 'Use at least 10 characters.', 'Update password'],
 };
 
-export function AuthForm({ mode, enabled, google = false, invalidLink = false }: {
-  mode: Mode; enabled: boolean; google?: boolean; invalidLink?: boolean;
+export function AuthForm({ mode, enabled, google = false, invalidLink = false, registration = true }: {
+  mode: Mode; enabled: boolean; google?: boolean; invalidLink?: boolean; registration?: boolean;
 }) {
   const [error, setError] = useState(invalidLink ? 'That link could not be verified. Request a new email and try again.' : '');
   const [message, setMessage] = useState('');
@@ -40,7 +40,9 @@ export function AuthForm({ mode, enabled, google = false, invalidLink = false }:
     <section className="panel auth-panel" aria-labelledby="auth-title">
       <div className="large-icon">{mode === 'reset' || mode === 'password' ? <KeyRound size={25} /> : <UserRound size={25} />}</div>
       <h1 id="auth-title">{title}</h1><p className="subheading">{subtitle}</p>
-      {enabled ? <>
+      {enabled ? mode === 'register' && !registration ? <div className="account-notice">
+        <p>Account registration is closed.</p><Link href="/login">Sign in</Link>
+      </div> : <>
         {error && <p className="error" role="alert">{error}</p>}
         {message && <p className="account-notice" role="status"><Mail size={17} />{message}</p>}
         <form className="account-form" onSubmit={submit}>
@@ -50,7 +52,7 @@ export function AuthForm({ mode, enabled, google = false, invalidLink = false }:
         </form>
         {google && (mode === 'login' || mode === 'register') && <button className="secondary google-button" disabled={busy} onClick={() => void invoke({ action: 'google' })}>Continue with Google</button>}
         <div className="auth-links">
-          {mode === 'login' ? <><Link href="/register">Create an account</Link><Link href="/reset-password">Forgot your password?</Link></>
+          {mode === 'login' ? <>{registration && <Link href="/register">Create an account</Link>}<Link href="/reset-password">Forgot your password?</Link></>
             : <Link href="/login">Back to sign in</Link>}
         </div>
       </> : <p className="account-notice">Accounts are offline. Classic is available in guest mode.</p>}

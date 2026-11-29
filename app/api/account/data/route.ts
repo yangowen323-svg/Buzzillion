@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { guestMatchInput, preferencesInput, profileInput } from '@/lib/account/contracts';
 import { json, limit, problem, readJson, sameOrigin } from '@/lib/server/http';
+import { minute, rateGate } from '@/lib/server/operations';
 import { authClient, clearSession, config, currentUser, database, isFresh } from '@/lib/server/supabase';
 import { exportPlayer, playerData, preferencesFor, profileFor, savePreferences } from '@/lib/server/players';
 
@@ -16,7 +17,8 @@ const commands = z.discriminatedUnion('action', [
 ]);
 
 export async function GET(request: Request) {
-  if (!config()) return json({ state: 'offline' });
+  const setup = config();
+  if (!setup) return json({ state: 'offline' });
   const parsed = query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!parsed.success) return problem('Invalid profile request.', 400);
   const { part, page } = parsed.data;
@@ -32,7 +34,9 @@ export async function GET(request: Request) {
       return json({ state: 'account', profile, preferences: await preferencesFor(db, user.id) });
     }
     if (part === 'export') {
-      if (!limit('account:export:' + user.id, 2, 60_000)) return problem('Try exporting again in a minute.', 429);
+      if (!await rateGate(database(true), setup.secretKey, 'account', [minute('export:' + user.id, 2)])) {
+        return problem('Try exporting again in a minute.', 429);
+      }
       const data = await exportPlayer(db, user.id);
       return new Response(JSON.stringify({ account: { id: user.id, email: user.email, createdAt: user.created_at }, ...data }, null, 2), {
         headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="buzzillion-account.json"', 'Cache-Control': 'private, no-store' },
@@ -43,16 +47,19 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!config()) return problem('Accounts are offline. You can still play as a guest.', 503);
+  const setup = config();
+  if (!setup) return problem('Accounts are offline. You can still play as a guest.', 503);
   if (!sameOrigin(request)) return problem('Request origin could not be verified.', 403);
   try {
     const parsed = commands.safeParse(await readJson(request, 24_000));
     if (!parsed.success) return problem('Check your account settings. Usernames use 3–20 letters, numbers or underscores, starting with a letter.', 400);
     const user = await currentUser(request);
     if (!user) return problem('Sign in to continue.', 401);
-    if (!limit('account:write:' + user.id, 20, 60_000)) return problem('Too many changes. Try again later.', 429);
     const data = parsed.data;
     const db = database(true);
+    const buckets = [minute('write:' + user.id, 20)];
+    if (data.action === 'delete' || data.action === 'import') buckets.push(minute(data.action + ':' + user.id, 5));
+    if (!await rateGate(db, setup.secretKey, 'account', buckets)) return problem('Too many changes. Try again later.', 429);
     if (data.action === 'profile') {
       const { error } = await db.from('profiles').upsert({
         user_id: user.id, username: data.username, avatar: data.avatar, visibility: data.visibility, created_at: user.created_at,
@@ -62,7 +69,7 @@ export async function POST(request: Request) {
       return json({ message: 'Profile saved.' });
     }
     if (data.action === 'delete') {
-      if (!await isFresh(user.id)) return problem('Sign in again before deleting your account.', 403);
+      if (!await isFresh(request,user.id)) return problem('Sign in again before deleting your account.', 403);
       const profile = await profileFor(db, user.id);
       if (data.confirmation !== (profile?.username ?? 'DELETE')) return problem('The confirmation does not match.', 400);
       const { error } = await db.auth.admin.deleteUser(user.id);

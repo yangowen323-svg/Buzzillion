@@ -1,8 +1,10 @@
 import { createHmac, randomInt } from 'node:crypto';
+import { after } from 'next/server';
 import { normalizeAnswer } from '@/lib/game/schema';
 import { alphabet, roomCommand, type RoomCommand, type RoomView } from '@/lib/multiplayer/contracts';
 import { filterDeck, privateDeck } from '@/lib/multiplayer/deck';
 import { json, limit, problem, readJson, requestIp, sameOrigin } from '@/lib/server/http';
+import { operationLog } from '@/lib/server/operations';
 import { authClient, config, database } from '@/lib/server/supabase';
 import { sampleQuestions } from '@/lib/server/question-repository';
 import { loadBank } from '@/lib/server/wiki-bank';
@@ -133,9 +135,18 @@ export async function POST(request: Request) {
     if (packet.error === 'invalid_settings')
       return problem('These room settings are unavailable. Guest hosts must allow guests.', 400);
     if (packet.error || (!packet.view && !packet.left)) return problem('That room is unavailable.', 404);
+    function reportFallback(reason: 'credentials_unavailable' | 'subscription_failed') {
+      // Reports are accepted only after a successful room operation and bounded
+      // per actor across instances. Monitoring stays off the gameplay path.
+      const key = 'realtime-fallback:' + actor;
+      if (!limit('mp:' + key, 1, 60_000)) return;
+      after(async () => {
+        if (await gate(key, 1, 60).catch(() => false)) operationLog({ event: 'realtime_fallback', reason });
+      });
+    }
+    if (packet.view && cmd.action === 'sync' && cmd.realtimeFallback) reportFallback('subscription_failed');
     if (packet.view && (entry || (cmd.action === 'sync' && cmd.connect))) {
-      const { data } = await auth.getSession();
-      const session = data.session;
+      const session = (await auth.getSession().catch(() => null))?.data.session;
       if (session?.access_token && session.expires_at) {
         return json({
           ...packet,
@@ -147,6 +158,7 @@ export async function POST(request: Request) {
           },
         });
       }
+      reportFallback('credentials_unavailable');
     }
     return json(packet);
   } catch (error) {

@@ -1,27 +1,16 @@
 import 'server-only';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
+import { supabaseEnvironment } from '../security/environment';
 import { appOrigin } from './http';
 
 const authCookie = 'buzz-auth';
 const freshCookie = 'buzz-fresh';
 const freshSeconds = 600;
 
-export function config() {
-  const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: publicKey, SUPABASE_SERVICE_ROLE_KEY: secretKey } = process.env;
-  if (!url || !publicKey || !secretKey) return null;
-  try {
-    const parsed = new URL(url);
-    const origin = new URL(process.env.BUZZILLION_APP_ORIGIN ?? '');
-    if (origin.origin !== process.env.BUZZILLION_APP_ORIGIN || (origin.protocol !== 'https:'
-      && !(origin.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname)))) return null;
-    const local = ['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname);
-    if (parsed.protocol !== 'https:' && !(local && parsed.protocol === 'http:')) return null;
-    return { url: parsed.origin, publicKey, secretKey, google: process.env.BUZZILLION_GOOGLE_AUTH === 'true' };
-  } catch { return null; }
-}
+export function config() { return supabaseEnvironment(); }
 
 const serverFetch: typeof fetch = (input, init) => fetch(input, {
   ...init, cache: 'no-store', signal: AbortSignal.any([AbortSignal.timeout(4500), ...(init?.signal ? [init.signal] : [])]),
@@ -62,21 +51,39 @@ export async function currentUser(request: Request) {
   return data.user?.email_confirmed_at ? data.user : null;
 }
 
-function signature(id: string, expiry: string) {
+function sessionBinding(id: string, accessToken: string | undefined) {
+  if (!accessToken || accessToken.length > 16_384) return null;
+  const [,claims] = accessToken.split('.');
+  if (!claims) return null;
+  try {
+    const { sub, session_id } = JSON.parse(Buffer.from(claims,'base64url').toString());
+    if (sub !== id) return null;
+    // Supabase keeps session_id stable on refresh. Older tokens can use their
+    // digest within the short recent-auth window.
+    return typeof session_id === 'string' && /^[a-f0-9-]{36}$/i.test(session_id)
+      ? session_id : createHash('sha256').update(accessToken).digest('hex');
+  } catch { return null; }
+}
+
+function signature(id: string, binding: string, expiry: string) {
   const setup = config();
   if (!setup) throw new Error('Accounts are offline.');
-  return createHmac('sha256', setup.secretKey).update(`recent-auth:${id}:${expiry}`).digest('hex');
+  return createHmac('sha256', setup.secretKey).update(`recent-auth:${id}:${binding}:${expiry}`).digest('hex');
 }
 
-export async function markFresh(request: Request, id: string) {
+export async function markFresh(request: Request, id: string, accessToken: string) {
+  const binding = sessionBinding(id, accessToken);
+  if (!binding) return;
   const expiry = String(Date.now() + freshSeconds * 1000);
-  (await cookies()).set(freshCookie, `${expiry}.${signature(id, expiry)}`, { ...cookieSecurity(request), maxAge: freshSeconds });
+  (await cookies()).set(freshCookie, `${expiry}.${signature(id, binding, expiry)}`, { ...cookieSecurity(request), maxAge: freshSeconds });
 }
 
-export async function isFresh(id: string) {
+export async function isFresh(request: Request, id: string, client?: Awaited<ReturnType<typeof authClient>>) {
   const [expiry, mac] = ((await cookies()).get(freshCookie)?.value ?? '').split('.');
   if (!/^\d{13}$/.test(expiry) || +expiry <= Date.now() || !mac || !/^[a-f0-9]{64}$/.test(mac)) return false;
-  return timingSafeEqual(Buffer.from(mac, 'hex'), Buffer.from(signature(id, expiry), 'hex'));
+  const { data, error } = await (client ?? await authClient(request)).auth.getSession();
+  const binding = sessionBinding(id, data.session?.access_token);
+  return !error && !!binding && timingSafeEqual(Buffer.from(mac, 'hex'), Buffer.from(signature(id, binding, expiry), 'hex'));
 }
 
 export async function clearSession(request: Request) {

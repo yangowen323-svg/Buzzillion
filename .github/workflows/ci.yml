@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,22 +14,53 @@ concurrency:
 
 jobs:
   verify:
-    name: Lint, types, tests and build
+    name: Lint, migrations, tests and production build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       NEXT_TELEMETRY_DISABLED: '1'
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Verify native PostgreSQL migrations
+        env:
+          BUZZILLION_LOCAL_PG: '1'
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          BUZZILLION_PG_DRIVER: /tmp/buzz-pg/node_modules/pg
+        run: |
+          npm install --prefix /tmp/buzz-pg --no-audit --no-fund pg@8.16.3
+          node tests/support/phase8-migrations.mjs
+          node tests/support/classic-native8.mjs
       - run: npm run wiki:validate
       - run: npm run build
+      - run: node scripts/verify-production-build.mjs
+      - name: Scan Git history with Gitleaks
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' | sha256sum --check
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks git --redact --no-banner "$GITHUB_WORKSPACE"
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e
+      - run: node --import tsx tests/support/beta-smoke.mts

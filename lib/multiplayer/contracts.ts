@@ -36,7 +36,7 @@ export const roomCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('create'), name: playerName, requestId: z.uuid(), settings: roomSettings }),
   z.object({ action: z.literal('solo'), requestId: z.uuid(), loadout: loadoutSchema }),
   z.object({ action: z.literal('join'), name: playerName, code: roomCode }),
-  room.extend({ action: z.literal('sync'), connect: z.boolean().optional() }),
+  room.extend({ action: z.literal('sync'), connect: z.boolean().optional(), realtimeFallback: z.literal(true).optional() }),
   room.extend({ action: z.literal('ready'), ready: z.boolean() }),
   room.extend({
     action: z.literal('settings'),

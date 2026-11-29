@@ -4,14 +4,15 @@ const fixture = vi.hoisted(() => ({
   configured: true,
   currentUser: vi.fn(),
   rpc: vi.fn(),
+  gate: vi.fn(),
   membership: vi.fn(),
 }));
 vi.mock('server-only', () => ({}));
 vi.mock('../lib/server/supabase', () => ({
-  config: () => fixture.configured ? { url: 'https://example.supabase.co' } : null,
+  config: () => fixture.configured ? { url: 'https://example.supabase.co', secretKey:'fixture-key' } : null,
   currentUser: fixture.currentUser,
   database: () => ({
-    rpc: fixture.rpc,
+    rpc: (name: string, args: object) => name === 'ops_gate' ? fixture.gate(name, args) : fixture.rpc(name, args),
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: fixture.membership }) }) }),
   }),
 }));
@@ -31,6 +32,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   fixture.configured = true;
   fixture.currentUser.mockResolvedValue(null);
+  fixture.gate.mockResolvedValue({ data:true,error:null });
 });
 
 it('allows public previews while returning only owner equipment to a signed-in caller', async () => {
@@ -57,6 +59,10 @@ it('verifies origin, session, slot and payload before making an ownership-checke
   fixture.currentUser.mockResolvedValue({ id });
   expect((await POST(request({ ...equip, userId: 'forged' }))).status).toBe(400);
   expect((await POST(request({ ...equip, slot: 'frame' }))).status).toBe(400);
+  expect(fixture.rpc).not.toHaveBeenCalled();
+  expect(fixture.gate).not.toHaveBeenCalled();
+  fixture.gate.mockResolvedValueOnce({ data:false,error:null });
+  expect((await POST(request(equip))).status).toBe(429);
   expect(fixture.rpc).not.toHaveBeenCalled();
   fixture.rpc.mockResolvedValueOnce({ data: 'not_owned', error: null });
   expect((await POST(request(equip))).status).toBe(403);

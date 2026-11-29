@@ -1,5 +1,6 @@
 import { loadoutSchema } from '@/lib/enhanced/contracts';
 import { json, limit, problem, readJson, sameOrigin } from '@/lib/server/http';
+import { minute, rateGate } from '@/lib/server/operations';
 import { config, currentUser, database } from '@/lib/server/supabase';
 
 export async function GET(request: Request) {
@@ -18,7 +19,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!config()) return problem('Enhanced Mode is offline.',503);
+  const setup = config();
+  if (!setup) return problem('Enhanced Mode is offline.',503);
   if (!sameOrigin(request)) return problem('Request origin could not be verified.',403);
   if (!limit('enhanced:write',240,60_000)) return problem('Try again shortly.',429);
   try {
@@ -26,8 +28,9 @@ export async function POST(request: Request) {
     if (!loadout.success) return problem('Choose three different abilities.',400);
     const user=await currentUser(request);
     if (!user || user.is_anonymous) return problem('Sign in to save an account loadout.',401);
-    if (!limit('enhanced:loadout:'+user.id,12,60_000)) return problem('Try again shortly.',429);
-    const {data,error}=await database(true).rpc('enh_save',{p_user:user.id,p_loadout:loadout.data});
+    const db = database(true);
+    if (!await rateGate(db, setup.secretKey, 'enhanced-loadout', [minute('actor:' + user.id, 12)])) return problem('Try again shortly.',429);
+    const {data,error}=await db.rpc('enh_save',{p_user:user.id,p_loadout:loadout.data});
     if (error) throw new Error('Could not save loadout');
     return data ? json({saved:true}) : problem('Create a player profile before saving a loadout.',409);
   } catch (error) {

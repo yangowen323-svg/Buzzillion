@@ -3,6 +3,8 @@ import Image from 'next/image';
 import { ArrowLeft } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import type { Profile } from '@/lib/account/contracts';
+import { LegalLinks } from './legal-links';
+import styles from './legal.module.css';
 
 export function Avatar({ color, size = 54 }: { color: Profile['avatar']; size?: number }) {
   return <span className="player-avatar" data-color={color} style={{ width: size, height: size }} role="img"
@@ -21,5 +23,6 @@ export function AccountFrame({ children, reducedMotion, style }: {
       <Link className="text-button" href="/"><ArrowLeft size={16} /> Play Classic</Link>
     </div></header>
     <main id="account-content" className="site-width account-main">{children}</main>
+    <footer className={`site-footer ${styles.footer}`}><div className="site-width footer-inner"><LegalLinks /></div></footer>
   </div>;
 }

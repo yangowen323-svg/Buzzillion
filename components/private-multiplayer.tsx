@@ -520,8 +520,10 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom, solo = false, 
   const snapshot = useRef<{ room: RoomView; received: number } | undefined>(undefined);
   const mutation = useRef(false);
   const pendingSync = useRef(false);
+  const realtimeFallback = useRef(false);
   const end = useCallback(() => {
     snapshot.current = undefined;
+    realtimeFallback.current = false;
     setRoom(undefined);
     setRealtime(undefined);
     if (publicRoom) return;
@@ -561,6 +563,7 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom, solo = false, 
         const value = data as RoomResponse;
         if (Boolean(value.view.mode) !== Boolean(publicRoom) || (value.view.mode === 'solo-enhanced') !== solo)
           throw new RoomError(404, 'This match is unavailable.');
+        if (syncing && cmd.realtimeFallback) realtimeFallback.current = false;
         const previous = snapshot.current;
         if (syncing && (previous ? previous.room.id !== cmd.roomId : !cmd.connect)) return;
         if (cmd.action === 'create') requestId.current = undefined;
@@ -628,10 +631,11 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom, solo = false, 
       }
     };
     const timer = window.setInterval(tick, 200);
-    const heartbeat = window.setInterval(
-      () => void send({ action: 'sync', roomId, connect: !!expires && expires - Date.now() / 1000 < 35 }),
-      5000,
-    );
+    const heartbeat = window.setInterval(() => void send({
+      action: 'sync', roomId,
+      connect: !expires || expires - Date.now() / 1000 < 35,
+      realtimeFallback: realtimeFallback.current ? true : undefined,
+    }), 5000);
     const focus = () => void send({ action: 'sync', roomId });
     window.addEventListener('focus', focus);
     return () => {
@@ -643,6 +647,13 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom, solo = false, 
   useEffect(() => {
     if (!roomId || !realtime) return;
     let stopped = false;
+    let fallbackReported = false;
+    const fallback = () => {
+      if (stopped) return;
+      setNetwork('polling');
+      if (!fallbackReported) realtimeFallback.current = true;
+      fallbackReported = true;
+    };
     const client = createClient(realtime.url, realtime.key, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
@@ -660,12 +671,14 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom, solo = false, 
             },
           )
           .subscribe((status) => {
-            if (!stopped) setNetwork(status === 'SUBSCRIBED' ? 'live' : 'polling');
+            if (stopped) return;
+            if (status === 'SUBSCRIBED') {
+              fallbackReported = false;
+              setNetwork('live');
+            } else fallback();
           });
       })
-      .catch(() => {
-        if (!stopped) setNetwork('polling');
-      });
+      .catch(fallback);
     return () => {
       stopped = true;
       void client.removeChannel(channel);

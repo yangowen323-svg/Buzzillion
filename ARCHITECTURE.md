@@ -91,3 +91,11 @@ Phase 7 is stacked on Phase 6 [PR #11](https://github.com/yangowen323-svg/Buzzil
 
 At settlement, Ranked and Phase 7 reach the season gate before changing rating, profile progress, or reward rows. UTC boundaries receive a single acceptance timestamp under that gate. An on-time Daily result preserves its original date for the official score and that date’s missions. Its seasonal XP is credited to the season that accepts the settlement.
 - The beta serializes matchmaking through one transaction lock and computes exact global ranks over the public eligible set. Measure both before expanding to larger traffic. Shared database state supports multiple application processes. Hosting still needs a verified Supabase Auth and Realtime deployment.
+
+## Phase 8 · Private deployment boundary
+
+Vercel runs request-scoped Next.js handlers and a proxy that applies beta access, maintenance, feature controls, and per-response security headers. Authenticated and guest hosted Classic use protected database sessions, revision checks, and replay-safe results. Private, Casual, Ranked, Enhanced, and Daily continue to store game authority in PostgreSQL. Each request can advance expired phases. Realtime signals invalidate room views and polling provides recovery.
+
+Connection keys and the Daily seed live in server configuration. The browser receives a publishable Supabase key and its own session only when room Realtime is configured. Direct profile access is restricted to the owner. The application serves public-profile fields using visibility-checked server projections behind the beta boundary. Runtime health checks and structured event records avoid exposing credentials, answers, and player input.
+
+GitHub Actions verifies clean and upgraded PostgreSQL schemas, the production build boundary, owned state transitions, and browser regression. Hosting configuration and migration application are separate operator actions. See [DEPLOYMENT.md](DEPLOYMENT.md).

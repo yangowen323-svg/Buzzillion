@@ -16,6 +16,12 @@ for (const name of (await readdir('supabase/migrations')).sort()) {
 await db.exec("update public.queue_rules set target_players=2,max_players=2 where mode in ('casual','casual-enhanced'); update public.queue_rules set min_players=2,target_players=2,max_players=2 where mode='ranked'");
 const users = new Map<string, object>();
 const rpc = {
+  classic_session_start: ['p_id', 'p_browser_hash', 'p_user', 'p_questions'],
+  classic_session_load: ['p_id', 'p_browser_hash'],
+  classic_session_apply: ['p_id', 'p_browser_hash', 'p_revision', 'p_game', 'p_completed_at'],
+  classic_session_save: ['p_id', 'p_browser_hash', 'p_user', 'p_summary'],
+  ops_gate: ['p_keys', 'p_limits', 'p_seconds'],
+  ops_health: [],
   daily_challenge_clock: [],
   daily_challenge_day_exists: ['p_day'],
   daily_challenge_install: ['p_day', 'p_deck'],
@@ -52,7 +58,7 @@ function jwt(id: string, guest: boolean) {
   return (
     b({ alg: 'HS256', typ: 'JWT' }) +
     '.' +
-    b({ sub: id, role: 'authenticated', is_anonymous: guest, exp: Math.floor(Date.now() / 1000) + 3600 }) +
+    b({ sub: id, session_id: randomUUID(), role: 'authenticated', is_anonymous: guest, exp: Math.floor(Date.now() / 1000) + 3600 }) +
     '.c2ln'
   );
 }
@@ -119,7 +125,7 @@ const mock = createServer(async (req, res) => {
     ) {
       const data = await readInput();
       const params = rpc[entry as keyof typeof rpc].map((name) =>
-        typeof data[name] === 'object' && data[name] !== null ? JSON.stringify(data[name]) : data[name],
+        entry !== 'ops_gate' && typeof data[name] === 'object' && data[name] !== null ? JSON.stringify(data[name]) : data[name],
       );
       const result = await db.query<{ result: unknown }>(
         `select public.${entry}(${params.map((_, i) => '$' + (i + 1)).join(',')}) as result`,
