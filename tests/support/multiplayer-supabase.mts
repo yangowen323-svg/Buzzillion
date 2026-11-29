@@ -13,9 +13,12 @@ await db.exec(`create role anon; create role authenticated; create role service_
 for (const name of (await readdir('supabase/migrations')).sort()) {
   await db.exec(await readFile('supabase/migrations/' + name, 'utf8'));
 }
-await db.exec("update public.queue_rules set target_players=2,max_players=2 where mode='casual'; update public.queue_rules set min_players=2,target_players=2,max_players=2 where mode='ranked'");
+await db.exec("update public.queue_rules set target_players=2,max_players=2 where mode in ('casual','casual-enhanced'); update public.queue_rules set min_players=2,target_players=2,max_players=2 where mode='ranked'");
 const users = new Map<string, object>();
 const rpc = {
+  enh_solo: ['p_actor','p_guest','p_code','p_request','p_loadout','p_deck'],
+  enh_overview: ['p_user'],
+  enh_save: ['p_user','p_loadout'],
   mp_gate: ['p_key', 'p_max', 'p_seconds'],
   mp_cleanup: [],
   mp_create: ['p_actor', 'p_guest', 'p_name', 'p_code', 'p_request', 'p_settings'],

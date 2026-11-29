@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Clock3, Radio, ShieldCheck, UsersRound } from 'lucide-react';
+import { ArrowRight, Clock3, Radio, ShieldCheck, UsersRound, Zap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { QueueCommand, QueueStatus } from '@/lib/competitive/contracts';
 import { AccountFrame } from './account-frame';
 import { RankEmblem } from './rank-emblem';
+import { readGuestLoadout } from './enhanced-controls';
 
 const notice = {
   verified_required: 'Sign in with a verified account to use this queue.',
@@ -135,9 +136,23 @@ export function PublicMatchmaking({ enabled }: { enabled: boolean }) {
             <Link href="/divisions" className="text-button">Rank divisions</Link>
           </div>
         </section>
+        <section id="casual-enhanced" className="panel player-panel competitive-card">
+          <div className="competitive-icon"><Zap size={26}/></div>
+          <h2>Casual Enhanced</h2>
+          <p className="subheading">Ten rounds with energy, abilities, and streak bonuses.</p>
+          <Link href="/enhanced" className="text-button account-spaced">Edit your loadout</Link>
+          <form className="account-form" onSubmit={(e) => {
+            e.preventDefault();
+            void send({ action:'join', mode:'casual-enhanced', name:name.trim() || undefined, loadout:readGuestLoadout() });
+          }}>
+            <label>Enhanced display name <input placeholder="Guests only" value={name} minLength={2} maxLength={20}
+              autoComplete="nickname" onChange={(e)=>setName(e.target.value)}/></label>
+            <button className="primary" disabled={busy}>Join Casual Enhanced <ArrowRight size={16}/></button>
+          </form>
+        </section>
       </div> : queue.state === 'active' ? <p role="status" className="account-notice account-spaced">Opening the match lobby…</p>
       : <section className="panel player-panel competitive-search account-spaced">
-        <p className="eyebrow">{queue.mode === 'ranked' ? 'RANKED' : 'CASUAL'}</p>
+        <p className="eyebrow">{queue.mode === 'ranked' ? 'RANKED' : queue.mode === 'casual-enhanced' ? 'CASUAL ENHANCED' : 'CASUAL'}</p>
         <h2>{queue.state === 'searching' ? 'Searching for players' : queue.ready ? 'Match accepted' : 'Match found'}</h2>
         <p className="mp-timer" role="timer" aria-label={queue.state === 'offered' ? 'Time to accept' : 'Time in queue'}><Clock3 size={18}/>
           {queue.state === 'offered' ? remaining : elapsed}s

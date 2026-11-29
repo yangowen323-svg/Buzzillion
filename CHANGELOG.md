@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add Solo, Private, and Casual Enhanced play with six abilities, energy, three-ability loadouts, streak scoring, and ten Enhanced achievements.
+- Add separate Enhanced match history, statistics, daily XP, and account export fields.
+
 - Add persistent public Casual and Ranked matchmaking, timed acceptance, reconnectable public rooms and locked competitive rules.
 - Add zero-sum multiplayer rating, placement matches, six beta divisions, competitive history, and repeat-opponent and abandonment controls.
 - Add five opt-in global leaderboards with tied ranks, pagination, username search, and public profiles.

@@ -20,7 +20,7 @@ type Screen = 'lobby' | 'game' | 'stats';
 type Modal = 'help' | 'settings' | 'leave' | 'filters';
 type Action = GameCommand | { type: 'start'; filters?: QuestionFilters };
 const previews = [
-  { title: 'Enhanced', description: 'More questions, trickier prompts, and new ways to score.', icon: Zap, color: 'gold' },
+  { title: 'Enhanced', description: 'Ten rounds with bee abilities, energy, and streak bonuses.', icon: Zap, color: 'gold' },
   { title: 'Multiplayer', description: 'Queue for Casual or Ranked, or invite friends to a private room.', icon: UsersRound, color: 'purple' },
   { title: 'Daily Challenge', description: 'A fresh set of questions to come back to every day.', icon: CalendarDays, color: 'green' },
 ];
@@ -74,8 +74,9 @@ function Lobby({ onStart, onFilters, filterActive, busy, best }: { onStart: () =
           <button className="card-action" onClick={onStart} disabled={busy} aria-label="Start Classic from game modes">Play now <ArrowRight size={16} /></button>
         </article>
         {previews.map(({ title, description, icon: Icon, color }) => <article className="mode-card" key={title}>
-          <div className="mode-top"><span className={`mode-icon ${color}`}><Icon size={20} /></span><span className="badge">{title === 'Multiplayer' ? 'LIVE' : 'COMING SOON'}</span></div>
+          <div className="mode-top"><span className={`mode-icon ${color}`}><Icon size={20} /></span><span className="badge">{title === 'Daily Challenge' ? 'COMING SOON' : 'LIVE'}</span></div>
           <h3>{title}</h3><p>{description}</p>
+          {title === 'Enhanced' && <Link href="/enhanced" className="card-action">Play Enhanced <ArrowRight size={16}/></Link>}
           {title === 'Multiplayer' && <>
             <Link href="/matchmaking" className="card-action">Find a public match <ArrowRight size={16}/></Link>
             <Link href="/multiplayer" className="text-button">Private rooms</Link>

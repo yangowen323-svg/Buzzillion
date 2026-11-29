@@ -61,13 +61,14 @@ export async function POST(request: Request) {
         return problem('Confirm your account email before matchmaking.', 403);
     }
 
-    let payload: object = command;
+    let payload: object = command.action === 'join' && !guest ? { ...command, loadout: undefined } : command;
     if (command.action === 'join' && command.mode === 'ranked' && (await loadBank()).source !== 'wiki')
       return problem('Ranked is offline until a fresh, verified question bank is installed.', 503);
     if (command.action === 'accept') {
       const bank = await loadBank();
       if (bank.questions.length < 7) return problem('Verified public-match questions are currently unavailable.', 503);
-      payload = { ...command, deck: privateDeck(sampleQuestions(bank.questions, 7, {})), bank: bank.source };
+      payload = { ...command, deck: privateDeck(sampleQuestions(bank.questions, 7, {})),
+        enhDeck: bank.questions.length>=10 ? privateDeck(sampleQuestions(bank.questions,10,{})) : null, bank: bank.source };
     }
     const result = await db.rpc('queue_action', { p_actor: actor, p_guest: guest, p_action: command.action, p_data: payload });
     if (result.error) throw new Error('Queue operation failed.');
