@@ -12,7 +12,7 @@ test('Casual pairs real browser contexts, requires acceptance, and opens a share
     await Promise.all([a.goto(base+'/matchmaking'),b.goto(base+'/matchmaking')]);
     await a.getByLabel('Casual display name').fill('Pollen One');
     await b.getByLabel('Casual display name').fill('Pollen Two');
-    await Promise.all([a.getByRole('button',{name:'Join Casual'}).click(),b.getByRole('button',{name:'Join Casual'}).click()]);
+    await Promise.all([a.getByRole('button',{name:'Join Casual',exact:true}).click(),b.getByRole('button',{name:'Join Casual',exact:true}).click()]);
     await Promise.all([a.getByRole('button',{name:'Accept match'}).click(),b.getByRole('button',{name:'Accept match'}).click()]);
     await Promise.all([expect(a.getByRole('textbox',{name:'Your answer'})).toBeVisible({timeout:15_000}),expect(b.getByRole('textbox',{name:'Your answer'})).toBeVisible({timeout:15_000})]);
     expect(new URL(a.url()).pathname).toBe(new URL(b.url()).pathname);

@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const input = roomCommand.safeParse(await readJson(request));
     if (!input.success) return problem('Check the room details and try again.', 400);
     const cmd = input.data;
-    const entry = cmd.action === 'create' || cmd.action === 'join';
+    const entry = cmd.action === 'create' || cmd.action === 'join' || cmd.action === 'solo';
     const ip = requestIp(request);
     // Bound unauthenticated request work before reaching Auth or the database.
     if (
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       if (error || !data.user?.email_confirmed_at || data.user.id !== actor)
         return problem('Confirm your account email to join signed in.', 403);
     }
-    if (entry && !(await gate('actor:' + cmd.action + ':' + actor, cmd.action === 'create' ? 5 : 12, 60))) {
+    if (entry && !(await gate('actor:' + cmd.action + ':' + actor, cmd.action === 'join' ? 12 : 5, 60))) {
       return problem('Too many room attempts. Try again in a minute.', 429);
     }
     if (entry && (await gate('cleanup', 1, 60))) {
@@ -82,7 +82,17 @@ export async function POST(request: Request) {
     }
 
     let packet: Packet | undefined;
-    if (cmd.action === 'create') {
+    if (cmd.action === 'solo') {
+      const bank = (await loadBank()).questions;
+      if (bank.length < 10) return problem('Enhanced questions are currently unavailable.',503);
+      const deck=privateDeck(sampleQuestions(bank,10,{}));
+      for (let attempt=0;attempt<4;attempt++) {
+        const {data,error}=await db.rpc('enh_solo',{p_actor:actor,p_guest:guest,p_code:code(),
+          p_request:cmd.requestId,p_loadout:cmd.loadout,p_deck:deck});
+        if (!error) { packet=data; break; }
+        if (error.code!=='23505') throw new Error('Solo creation failed.');
+      }
+    } else if (cmd.action === 'create') {
       for (let attempt = 0; attempt < 4; attempt++) {
         const result = await db.rpc('mp_create', {
           p_actor: actor,

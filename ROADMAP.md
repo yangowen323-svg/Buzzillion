@@ -32,11 +32,17 @@
 - Privacy-aware global boards and account-owned competitive history, rating trend and category mastery.
 - Maintain beta thresholds while measuring actual queue traffic, rating distribution and hosted delivery.
 
+## Phase 6 · Enhanced Mode
+
+- Ten-round Solo and Casual Enhanced, configurable private Enhanced rooms, and locked three-ability loadouts.
+- Server-owned energy, deadlines, cooldowns, streaks, ability effects, and final conversion.
+- Enhanced account history, achievements, bounded daily XP, and deterministic balance simulations.
+
 ## Later work
 
 | Feature | Proposed scope |
 | --- | --- |
 | Knowledge expansion | Review more complete groups of quests, stickers, crafting recipes, drop tables, and ability relationships. Expand toward 500 questions where the evidence supports distinct prompts and complete answer sets. |
-| Enhanced and Daily Challenge | Add longer or rotating question sets with their own explicit rules. |
+| Daily Challenge | Add a rotating question set with its own rules. |
 | Operational hardening | Verify a deployed Supabase instance, exercise retries under multi-instance load, and add durable in-flight state where needed. |
 | Rarity calibration | Version the scoring model and evaluate measured guess frequency once enough eligible observations exist. |

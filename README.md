@@ -28,7 +28,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Use `npm run build` and `npm run start` for production. The package includes the generated offline bank and the original 12-question fallback. Guest setup and gameplay require no wiki connection, paid service, AI model, or credentials.
+Open [http://localhost:3000](http://localhost:3000). Use `npm run build` and `npm run start` for production. The package includes the generated offline bank and the original 12-question fallback. Guest Classic requires no wiki connection, paid service, AI model, or credentials.
 
 The **Filters** control next to Play Classic lets you prefer a category and difficulty. Classic uses exact matches first, then favors the selected category, then the selected difficulty, then fills from the rest of the bank. Within each tier it favors categories and difficulty levels seen less often in the current match. If a filtered pool has seven or more questions, all seven come from that pool. A question appears at most once per match.
 
@@ -175,6 +175,38 @@ Local checks passed ESLint, TypeScript, 55 unit and database tests, 128-question
 | Rating page and username lookup over 5,000 synthetic public profiles, 40 samples | 8.49 ms | 9.43 ms |
 
 The 18-player join, offer, acceptance and recovery sequence took 364.66 ms in one local run. These timings exclude internet transport, Auth and Realtime. Hosted Supabase integration and production queue latency remain unverified.
+
+## Phase 6 · Enhanced Mode
+
+Choose **Play Enhanced** from the Classic home page. Solo and public Casual Enhanced use ten 25-second rounds. Private Enhanced hosts can change the round count, timer, categories, difficulty, capacity, and guest access. Equip three distinct abilities before play. The Enhanced page saves a loadout to the signed-in account or the guest browser. In a private lobby, equip a room loadout before marking ready.
+
+| Ability | Energy | Effect |
+| --- | ---: | --- |
+| Haste | 2 | Extends your deadline by five seconds for the current question. |
+| Focus | 3 | Adds 25% of your rarity score if you answer correctly in the current round. |
+| Inspire | 2 | Shows you the first letter of one valid answer. |
+| Honey Shield | 2 | Awards 20 points when you miss the current round. |
+| Honey Mark | 4 | Adds 50% of the rarity score above the 40-point correct-answer floor for the current round. |
+| Conversion | 1 | Trades remaining energy for two points per unit after the cost, up to 18 points, once during the final reveal. |
+
+Each match starts at three energy. Correct answers restore one energy and restore one extra when the answer's provisional rarity weight is 15 or lower. Energy is capped at ten and cleared after final settlement. Activate at most one answering-phase ability per round, before locking a correct answer or reaching your deadline. Each of these abilities has a one-round cooldown. Conversion has its own window. The server adds the ability bonus and then the streak bonus to the existing rarity score, rounding each percentage down. Each prior correct answer in the streak adds three points, up to nine. A missed round resets the streak, including when Honey Shield scores.
+
+Enhanced progress includes account match history, best and average scores, longest streak, all six usage counts, verified wins, and ten achievements. Achievements count completed matches with at least half the rounds correct and at least three correct answers. To earn Enhanced XP, an account also needs five eligible Classic matches. Multiplayer rewards and verified wins require at least three qualifying, established accounts. A verified win requires sole first place among finishers. Rewards are capped at 30 XP from one Enhanced match per UTC day. The account export includes Enhanced records. Classic leaderboards and Ranked ratings use their existing game results.
+
+Apply `supabase/migrations/20261128000500_enhanced_mode.sql` with `supabase db push` before deploying the Phase 6 application. Solo Enhanced also needs Supabase. Enable Anonymous Sign-Ins to support guests, and set `queue_rules.guests` for `casual-enhanced` to control its guest queue. Room updates use the existing Realtime channel and polling fallback.
+
+The deterministic balance test runs 500 ten-round Solo trials for each of the 20 loadouts. It shares timing and answer-confidence assumptions across loadouts and uses the database scoring and energy functions. Across 10,000 matches, the mean score was 315.52 against 226.22 without abilities. The highest observed score was 737. Players earned 68,461 energy and spent 86,116, including Conversion. They had 12,345 energy left before reset. Haste, Inspire, and Conversion led at 374.44 points per match, followed by Haste, Inspire, and Honey Shield at 369.60. The simulation favors Haste and Inspire because it models some missed answers as recoverable with five extra seconds or one letter. Honey Mark was used least. These results are a baseline for multiplayer and live balance testing.
+
+| Ability | Simulated activations |
+| --- | ---: |
+| Haste | 5,921 |
+| Focus | 7,842 |
+| Inspire | 3,601 |
+| Honey Shield | 11,387 |
+| Honey Mark | 1,406 |
+| Conversion | 3,659 |
+
+On local PostgreSQL 17.12, twelve concurrent retries created one Solo room. Concurrent retries for Focus and Conversion each produced one activation. Twelve concurrent final syncs across two rooms for one account settled two results and awarded one 30 XP daily reward.
 
 ## Update the knowledge database
 

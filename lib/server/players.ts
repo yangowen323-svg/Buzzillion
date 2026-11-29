@@ -5,6 +5,7 @@ import type { summarizeMatch } from '../account/progression';
 import { exportRanked } from './ranked';
 import { database } from './supabase';
 import type { MultiplayerResult, MultiplayerStats } from '../multiplayer/contracts';
+import type { EnhancedOverview } from '../enhanced/contracts';
 
 const profileFields = 'username,avatar,visibility,created_at';
 const matchFields = 'id,mode,score,correct,incorrect,difficulty,category_summary,completed_at,duration_ms,xp';
@@ -77,9 +78,26 @@ export async function multiplayerData(db: SupabaseClient, id: string) {
   return {stats:checked<MultiplayerStats|null>(stats),matches:checked<MultiplayerResult[]>(recent)};
 }
 
+async function exportEnhanced(id: string) {
+  const db = database(true);
+  const { loadout, stats, achievements, usage } = checked<EnhancedOverview>(
+    await db.rpc('enh_overview', { p_user: id }),
+  );
+  const matches = [];
+  for (let from = 0;; from += 500) {
+    const page = checked<object[]>(await db.from('enh_results')
+      .select('room_id,kind,completed_at,score,correct,rounds,streak,usage,won,xp').eq('user_id', id)
+      .order('completed_at', { ascending: false }).order('room_id', { ascending: false }).range(from, from + 499));
+    matches.push(...page);
+    if (page.length < 500) break;
+  }
+  return { loadout, stats, achievements, usage, matches };
+}
+
 export async function exportPlayer(db: SupabaseClient, id: string) {
-  const [profile, preferences, overview, guest, multiplayer, ranked] = await Promise.all([
+  const [profile, preferences, overview, guest, multiplayer, ranked, enhanced] = await Promise.all([
     profileFor(db, id), preferencesFor(db, id), playerData(db, id, 'overview', 1), guestPage(db, id), multiplayerData(db,id), exportRanked(id),
+    exportEnhanced(id),
   ]);
   const matches: Match[] = [];
   const pageSize = 500;
@@ -94,7 +112,7 @@ export async function exportPlayer(db: SupabaseClient, id: string) {
     roomMatches.push(...page);
     if(page.length<pageSize)break;
   }
-  return { profile, preferences, matches, ranked, multiplayer:{stats:multiplayer.stats,matches:roomMatches}, totals: overview.totals, categories: overview.categories,
+  return { profile, preferences, matches, ranked, enhanced, multiplayer:{stats:multiplayer.stats,matches:roomMatches}, totals: overview.totals, categories: overview.categories,
     achievements: overview.achievements, verifiedPlayDays: [...new Set(matches.filter(match => match.correct > 0)
       .map(match => new Date(match.completed_at).toISOString().slice(0, 10)))].sort(), importedGuestHistory: guestRows(checked(guest)) };
 }

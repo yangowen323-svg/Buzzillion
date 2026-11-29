@@ -17,6 +17,7 @@ import {
 import { divisionIndex, divisions } from '@/lib/competitive/contracts';
 import { RankEmblem } from './rank-emblem';
 import { AccountFrame } from './account-frame';
+import { EnhancedBreakdown, EnhancedControls, LoadoutPicker, saveGuestLoadout } from './enhanced-controls';
 
 const path = '/api/multiplayer';
 const storage = 'buzzillion:private-room';
@@ -34,6 +35,12 @@ const messages: Record<string, string> = {
   settings_conflict: 'The settings conflict with players already in the room.',
   already_started: 'The match has already started.',
   deck_unavailable: 'There are too few verified questions for those filters and round count.',
+  ability_activated: 'Ability activated.',
+  ability_unavailable: 'That ability or loadout change is unavailable now.',
+  ability_used: 'An ability has already been activated in this window.',
+  ability_cooldown: 'That ability is cooling down.',
+  ability_energy: 'You need more energy to activate that ability.',
+  loadout_saved: 'Room loadout saved. Mark ready when you’re ready to play.',
 };
 class RoomError extends Error {
   constructor(
@@ -126,10 +133,12 @@ function RoomFields({ value, change }: { value: RoomSettings; change: (value: Ro
   );
 }
 
-function Scoring() {
+function Scoring({ enhanced = false }: { enhanced?: boolean }) {
   return (
     <details className="mp-scoring">
       <summary>How scoring works</summary>
+      {enhanced ? <p>Round scores combine rarity, one ability bonus, and the current streak bonus. A correct answer
+        restores energy. Conversion can add points during the final reveal. <Link href="/enhanced">Enhanced rules</Link></p> : <>
       <p>
         A valid answer earns 40 points, up to 20 provisional rarity points, and a room bonus based on how many
         players gave a different valid answer. Aliases count as the same answer.
@@ -138,6 +147,7 @@ function Scoring() {
         With two players, different answers add 13 points each. If both give the same answer, the room bonus is
         zero. Wrong or unanswered rounds earn zero. Equal scores share a rank.
       </p>
+      </>}
     </details>
   );
 }
@@ -205,11 +215,12 @@ function Lobby({ room, busy, send }: { room: RoomView; busy: boolean; send: (cmd
   const ready = room.members.length >= 2 && room.members.every((member) => member.ready && member.connected);
   const invitation = `/multiplayer?room=${room.code}`;
   const changed = JSON.stringify(settings) !== JSON.stringify(room.settings);
+  const enhanced = room.enhanced;
   return (
     <div className="mp-layout">
       <section className="panel player-panel">
         <p className="eyebrow">
-          <span className="status-dot" /> PRIVATE LOBBY
+          <span className="status-dot" /> {enhanced ? 'PRIVATE ENHANCED LOBBY' : 'PRIVATE LOBBY'}
         </p>
         <h1>Room {room.code}</h1>
         <p className="subheading">
@@ -282,7 +293,22 @@ function Lobby({ room, busy, send }: { room: RoomView; busy: boolean; send: (cmd
             </form>
           </details>
         )}
-        <Scoring />
+        {enhanced && <details className="mp-scoring">
+          <summary>Room loadout</summary>
+          <LoadoutPicker
+            key={enhanced.loadout.join(',')}
+            initial={enhanced.loadout}
+            balance={enhanced.balance}
+            busy={busy}
+            guestPreset={me?.guest}
+            title="Equip for this room"
+            save={(loadout) => {
+              if (me?.guest) saveGuestLoadout(loadout);
+              send({ action: 'loadout', roomId: room.id, loadout });
+            }}
+          />
+        </details>}
+        <Scoring enhanced={!!enhanced} />
       </section>
       <Standings
         room={room}
@@ -294,11 +320,12 @@ function Lobby({ room, busy, send }: { room: RoomView; busy: boolean; send: (cmd
 }
 
 function timerSeconds(room: RoomView, received: number) {
-  return room.deadline
+  const deadline = room.enhanced?.deadline ?? room.deadline;
+  return deadline
     ? Math.max(
         0,
         Math.ceil(
-          (Date.parse(room.deadline) - Date.parse(room.serverTime) - (performance.now() - received)) / 1000,
+          (Date.parse(deadline) - Date.parse(room.serverTime) - (performance.now() - received)) / 1000,
         ),
       )
     : 0;
@@ -368,12 +395,13 @@ function Round({
               </button>
             </form>
           ))}
+        <EnhancedControls room={room} seconds={seconds} busy={busy} send={send} />
         {room.phase === 'reveal' && round && (
           <div className="account-spaced">
             <h2>Round results</h2>
-            <p className="subheading">
+            {room.enhanced ? <EnhancedBreakdown room={room} round={room.round} /> : <p className="subheading">
               You earned {round.scores.find((score) => score.id === room.me)?.points ?? 0} points.
-            </p>
+            </p>}
             {round.distribution.length ? (
               <ul className="account-match-list">
                 {round.distribution.map((row) => (
@@ -396,6 +424,13 @@ function Round({
   );
 }
 
+function matchLabel(room: RoomView) {
+  if (room.mode === 'solo-enhanced') return 'SOLO ENHANCED';
+  if (room.mode === 'casual-enhanced') return 'CASUAL ENHANCED';
+  if (room.mode) return room.mode.toUpperCase();
+  return room.enhanced ? 'PRIVATE ENHANCED' : 'PRIVATE MULTIPLAYER';
+}
+
 function Final({ room }: { room: RoomView }) {
   const rating = room.rating;
   const tier = rating ? divisionIndex(rating.after) : 0;
@@ -403,7 +438,7 @@ function Final({ room }: { room: RoomView }) {
   return (
     <div className="mp-layout">
       <section className="panel player-panel">
-        <p className="eyebrow">{room.mode === 'ranked' ? 'RANKED' : room.mode === 'casual' ? 'CASUAL' : 'PRIVATE MULTIPLAYER'}</p>
+        <p className="eyebrow">{matchLabel(room)}</p>
         <h1>Final results</h1>
         {rating && <div className="competitive-rating">
           <RankEmblem tier={tier}/>
@@ -427,17 +462,24 @@ function Final({ room }: { room: RoomView }) {
           ))}
         </ol>
         {!!room.xp && <p className="account-notice">+{room.xp} private multiplayer XP</p>}
+        {room.enhanced && <dl className="enh-breakdown" aria-label="Enhanced match summary">
+          <div><dt>Best streak</dt><dd>{room.enhanced.best}</dd></div>
+          <div><dt>Conversion</dt><dd>+{room.enhanced.conversion}</dd></div>
+          <div><dt>Enhanced XP</dt><dd>+{room.enhanced.xp}</dd></div>
+          {room.enhanced.won && <div><dt>Result</dt><dd>Verified win</dd></div>}
+        </dl>}
         <h2 className="account-spaced">Match breakdown</h2>
         {room.results.map((round) => (
           <details className="result-round" key={round.round}>
             <summary>
               Round {round.round} · {round.question.prompt}
             </summary>
+            <EnhancedBreakdown room={room} round={round.round} />
             <ul className="account-match-list">
               {round.scores.map((score) => (
                 <li key={score.id}>
                   <span>{room.members.find((member) => member.id === score.id)?.name ?? 'Player'}</span>
-                  <span>{score.answer}</span>
+                  <span>{score.answer ?? 'No valid answer'}</span>
                   <strong>{score.points} pts</strong>
                 </li>
               ))}
@@ -445,18 +487,21 @@ function Final({ room }: { room: RoomView }) {
             {!round.scores.length && <p className="subheading">No valid answers.</p>}
           </details>
         ))}
-        <Scoring />
+        <Scoring enhanced={!!room.enhanced} />
       </section>
       <Standings room={room} />
     </div>
   );
 }
 
-export function PrivateMultiplayer({ enabled, invite, publicRoom }: { enabled: boolean; invite: string; publicRoom?: string }) {
+export function PrivateMultiplayer({ enabled, invite, publicRoom, solo = false, enhanced = false }: {
+  enabled: boolean; invite: string; publicRoom?: string; solo?: boolean; enhanced?: boolean;
+}) {
   const router = useRouter();
   const [name, setName] = useState('');
   const [code, setCode] = useState(invite);
-  const [settings, setSettings] = useState(defaultSettings);
+  const [settings, setSettings] = useState<RoomSettings>(enhanced ? { ...defaultSettings, enhanced: true, rounds: 10 } : defaultSettings);
+  const back = solo ? '/enhanced' : '/matchmaking';
   const [room, setRoom] = useState<RoomView>();
   const [seconds, setSeconds] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -504,12 +549,13 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom }: { enabled: b
           throw new RoomError(response.status, data.error ?? 'The room is temporarily unavailable.');
         if (cmd.action === 'leave') {
           end();
-          if (publicRoom) router.replace('/matchmaking');
+          if (publicRoom) router.replace(back);
           return;
         }
         if (syncing && mutation.current) return;
         const value = data as RoomResponse;
-        if (Boolean(value.view.mode) !== Boolean(publicRoom)) throw new RoomError(404, 'This match is unavailable.');
+        if (Boolean(value.view.mode) !== Boolean(publicRoom) || (value.view.mode === 'solo-enhanced') !== solo)
+          throw new RoomError(404, 'This match is unavailable.');
         const previous = snapshot.current;
         if (syncing && (previous ? previous.room.id !== cmd.roomId : !cmd.connect)) return;
         if (cmd.action === 'create') requestId.current = undefined;
@@ -540,7 +586,7 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom }: { enabled: b
         }
       }
     },
-    [end, publicRoom, router],
+    [back, end, publicRoom, router, solo],
   );
 
   useEffect(() => {
@@ -634,7 +680,7 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom }: { enabled: b
   return (
     <AccountFrame>
       <p className="eyebrow">
-        <Radio size={15} /> {publicRoom ? room?.mode?.toUpperCase() ?? 'PUBLIC MATCH' : 'PRIVATE MULTIPLAYER'}
+        <Radio size={15} /> {room ? matchLabel(room) : solo ? 'SOLO ENHANCED' : publicRoom ? 'PUBLIC MATCH' : 'PRIVATE MULTIPLAYER'}
       </p>
       {error && (
         <p className="error" role="alert">
@@ -654,7 +700,7 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom }: { enabled: b
           <h1>{error ? 'Match unavailable' : 'Connecting to the match'}</h1>
           <p className="subheading" role="status">{error ? 'Return to the queue or retry with the same session.' : 'Restoring your room from the server…'}</p>
           <div className="competitive-actions account-spaced">
-            <Link className="secondary" href="/matchmaking">Back to matchmaking</Link>
+            <Link className="secondary" href={back}>{solo ? 'Back to Enhanced' : 'Back to matchmaking'}</Link>
             {error && <button className="text-button" onClick={() => void send({action:'sync',roomId:publicRoom,connect:true})}>Retry connection</button>}
           </div>
         </section>
@@ -714,6 +760,15 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom }: { enabled: b
                   void send({ action: 'create', name, requestId: requestId.current, settings });
                 }}
               >
+                <label>Mode
+                  <select value={settings.enhanced ? 'enhanced' : 'standard'} onChange={(event) => {
+                    const isEnhanced = event.target.value === 'enhanced';
+                    setSettings({ ...settings, enhanced: isEnhanced, rounds: isEnhanced ? 10 : 7 });
+                  }}>
+                    <option value="standard">Standard</option>
+                    <option value="enhanced">Enhanced</option>
+                  </select>
+                </label>
                 <RoomFields value={settings} change={setSettings} />
                 <button className="primary" disabled={busy || name.trim().length < 2}>
                   Create private room <ArrowRight size={16} />
@@ -721,7 +776,7 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom }: { enabled: b
               </form>
             </section>
           </div>
-          <Scoring />
+          <Scoring enhanced={!!settings.enhanced} />
           <Link className="text-button account-spaced" href="/matchmaking">Find a public match <ArrowRight size={16}/></Link>
         </section>
       ) : (
@@ -753,7 +808,10 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom }: { enabled: b
               <button className="text-button" disabled={busy} onClick={() => void send({action:'leave',roomId:room.id})}>Confirm leave</button>
             </div>
           </section>}
-          {room.phase === 'results' && room.mode && <Link href="/matchmaking" className="text-button account-spaced">Find another match <ArrowRight size={16}/></Link>}
+          {room.phase === 'results' && (room.mode || room.enhanced) && <Link
+            href={room.enhanced ? '/enhanced' : '/matchmaking'} className="text-button account-spaced">
+            {room.enhanced ? 'Back to Enhanced' : 'Find another match'} <ArrowRight size={16}/>
+          </Link>}
           {notice && (
             <p className="account-notice" role="status">
               {notice}

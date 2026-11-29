@@ -1,13 +1,14 @@
 import { z } from 'zod';
+import { loadoutSchema } from '../enhanced/contracts';
 import { playerName } from '../multiplayer/contracts';
 import { categories } from '../game/schema';
 import type { Profile } from '../account/contracts';
 
-export const modes = ['casual', 'ranked'] as const;
+export const modes = ['casual', 'ranked', 'casual-enhanced'] as const;
 export type PublicMode = (typeof modes)[number];
 export const queueCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('status') }),
-  z.object({ action: z.literal('join'), mode: z.enum(modes), name: playerName.optional() }),
+  z.object({ action: z.literal('join'), mode: z.enum(modes), name: playerName.optional(), loadout:loadoutSchema.optional() }),
   z.object({ action: z.literal('cancel'), ticket: z.uuid(), offer: z.uuid().optional() }),
   z.object({ action: z.literal('accept'), offer: z.uuid() }),
 ]);

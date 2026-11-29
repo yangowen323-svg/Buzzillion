@@ -361,6 +361,31 @@ h1[tabindex]:focus { outline: none; }
 .competitive-rule svg { color:#f5c542; }
 .competitive-search { max-width:38rem; }
 .competitive-search .mp-timer { margin:.8rem 0; }
+.enh-mode-links,.enh-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.enh-mode-links section { display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+.enh-mode-links section > svg,.enh-choice svg,.enh-meters svg { color:var(--accent); }
+.enh-mode-links section > :last-child { margin-top:auto; }
+.enh-loadout { display:grid; gap:12px; margin-top:12px; }
+.enh-choice { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:6px 8px; text-align:left; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--bg); }
+.enh-choice[aria-pressed="true"] { border-color:var(--accent); background:#231c0c; }
+.enh-cost,.enh-desc { grid-column:1/-1; font-size:.84rem; }
+.enh-cost { color:var(--accent); }
+.enh-desc,.enh-ability small,.enh-ability details { color:var(--muted); }
+.enh-controls { margin-top:14px; padding-block:12px; border-block:1px solid var(--border); }
+.enh-controls .account-notice { margin-top:10px; }
+.enh-meters,.enh-meters label,.enh-meters span { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.enh-meters { justify-content:space-between; gap:12px; }
+.enh-meters meter { width:84px; accent-color:var(--accent); }
+.enh-ability-bar,.enh-breakdown { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.enh-ability { flex:1 1 122px; display:grid; align-content:start; gap:5px; }
+.enh-ability button { justify-content:center; min-height:42px; }
+.enh-ability details { font-size:.8rem; }
+.enh-ability summary { cursor:pointer; }
+.enh-breakdown > div { flex:1 0 auto; display:grid; gap:2px; background:var(--bg); border:1px solid var(--border); padding:6px 10px; border-radius:7px; }
+.enh-breakdown dt { color:var(--muted); font-size:.8rem; }
+.enh-breakdown dd { font-weight:700; font-variant-numeric:tabular-nums; }
+.enh-kind { text-transform:capitalize; }
+@media(max-width:720px) { .enh-mode-links { grid-template-columns:1fr; } .enh-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .competitive-rating { display:flex; align-items:center; gap:1rem; margin-block:1rem; padding:.8rem 1rem; border:1px solid #514326; border-radius:14px; background:#19170f; }
 .competitive-rating strong { color:#f5e4b2; }
 .rank-emblem { flex:none; display:block; }

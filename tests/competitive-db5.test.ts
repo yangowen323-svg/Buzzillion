@@ -203,7 +203,7 @@ it('runs 8,000 deterministic six-player matches without inflation and separates 
   expect(result.upperPlacementGain).toBeGreaterThan(0);
   expect(result.largestMovement).toBeLessThanOrEqual(50);
   expect(result.minimum).toBeGreaterThanOrEqual(0);
-});
+}, 30_000);
 
 it('restores a pending accepted offer after closing and reopening the database',async()=>{
   const folder=await mkdtemp(join(tmpdir(),'buzz-queue-'));

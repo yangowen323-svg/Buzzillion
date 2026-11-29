@@ -6,7 +6,8 @@ test('lobby, settings, full match and local progression', async ({ page }, info)
   page.on('pageerror', error => browserErrors.push(error.message));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'How well do you know the hive?' })).toBeVisible();
-  await expect(page.getByText('COMING SOON')).toHaveCount(2);
+  await expect(page.getByText('COMING SOON')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Play Enhanced' })).toBeVisible();
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', info.project.name === 'mobile' ? 412 : 1440);
   if (process.env.BUZZILLION_CAPTURE) {
     await page.screenshot({ path: `/tmp/buzzillion-${info.project.name}.png`, fullPage: true, animations: 'disabled' });
