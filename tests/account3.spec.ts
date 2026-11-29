@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { achievementRewards } from '../lib/achievements/expansion';
 
 test('guest can open the account menu and return from offline sign-in', async ({ page }) => {
   await page.goto('/');
@@ -16,6 +17,12 @@ test('mocked profile renders charts, paginated history, collection and settings'
   const summary = { id:'matchA', mode:'classic', score:510, correct:6, incorrect:1, difficulty:'Expert',
     category_summary:{Bees:{correct:6,total:7}}, completed_at:'2026-11-28T00:00:00Z', duration_ms:52000, xp:90 };
   let partTwo = false;
+  const legacyCareer = ['Daily Debut', 'Daily Regular', 'Daily Perfection', 'Rising Star', 'Season Veteran',
+    'Collector', 'Showcase', 'Category Master', 'Weekly Regular'];
+  const career = [
+    ...legacyCareer.map((name, index) => ({ key: `career-${index}`, title: name })),
+    ...achievementRewards.map(([key, title]) => ({ key, title })),
+  ].map(entry => ({ ...entry, description: 'Complete verified play to unlock this achievement.', earnedAt: null, progress: 2, target: 3 }));
   await page.route('**/api/account/data*', async route => {
     const params = new URL(route.request().url()).searchParams;
     if (!params.has('part')) return route.fulfill({json:{state:'account',profile,preferences:{sound:false,reducedMotion:true}}});
@@ -24,6 +31,7 @@ test('mocked profile renders charts, paginated history, collection and settings'
       totals:{matches:2,eligible_matches:2,best:510,lifetime_score:900,correct:11,incorrect:3,xp:190,streak:2,longest_streak:2,last_play_day:'2026-11-28'},
       categories:[{category:'Bees',correct:6,total:7}], achievements:[{key:'first-flight',earned_at:'2026-11-28T00:00:00Z'}],
       matches:[summary], guest:[], hasMore:params.get('part') === 'history' && params.get('page') === '1',
+      ...(params.get('part') === 'achievements' ? { extendedAchievements: { enhanced: {}, career } } : {}),
     }});
   });
   await page.goto('/profile');
@@ -37,7 +45,10 @@ test('mocked profile renders charts, paginated history, collection and settings'
   expect(partTwo).toBe(true);
   await page.getByRole('link', {name:'Achievements', exact:true}).click();
   await expect(page.getByRole('heading', {name:'First Flight'})).toBeVisible();
-  await expect(page.getByText('1 of 17 earned')).toBeVisible();
+  await expect(page.getByText('1 of 50 earned')).toBeVisible();
+  await expect(page.locator('.achievement-grid > li')).toHaveCount(50);
+  await expect(page.getByRole('heading', { name:'First Enhanced Flight' })).toBeVisible();
+  await expect(page.getByRole('heading', { name:'Rare Flight' })).toBeVisible();
   const mastery = page.getByRole('progressbar', {name:'Supreme Beekeeper progress'});
   await expect(mastery).toHaveAttribute('value','190');
   await expect(mastery).toHaveAttribute('max','21000');

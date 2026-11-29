@@ -7,8 +7,9 @@ import { json, limit, problem, readJson, requestIp, sameOrigin } from '@/lib/ser
 import { operationLog } from '@/lib/server/operations';
 import { authClient, config, database } from '@/lib/server/supabase';
 import { sampleQuestions } from '@/lib/server/question-repository';
-import { loadBank } from '@/lib/server/wiki-bank';
+import { loadSelectionQuestions, multiplayerSelectionContext } from '@/lib/server/question-selection';
 import { multiplayerData } from '@/lib/server/players';
+import { attachFeedbackContext } from '@/lib/server/feedback-context';
 
 export const runtime = 'nodejs';
 type Packet = { view?: RoomView; notice?: string; error?: string; left?: boolean };
@@ -85,9 +86,11 @@ export async function POST(request: Request) {
 
     let packet: Packet | undefined;
     if (cmd.action === 'solo') {
-      const bank = (await loadBank()).questions;
-      if (bank.length < 10) return problem('Enhanced questions are currently unavailable.',503);
-      const deck=privateDeck(sampleQuestions(bank,10,{}));
+      const [questions, context] = await Promise.all([
+        loadSelectionQuestions(db, 'standard'), multiplayerSelectionContext(db, actor, null),
+      ]);
+      if (questions.length < 10) return problem('Enhanced questions are currently unavailable.',503);
+      const deck = privateDeck(sampleQuestions(questions, 10, {}, undefined, context?.recent));
       for (let attempt=0;attempt<4;attempt++) {
         const {data,error}=await db.rpc('enh_solo',{p_actor:actor,p_guest:guest,p_code:code(),
           p_request:cmd.requestId,p_loadout:cmd.loadout,p_deck:deck});
@@ -117,10 +120,13 @@ export async function POST(request: Request) {
       else if (room.host !== room.me || room.phase !== 'lobby') packet = { view: room, notice: 'host_only' };
       else if (room.version !== cmd.version) packet = { view: room, notice: 'stale' };
       else {
-        const available = filterDeck((await loadBank()).questions, room.settings.filters);
+        const [questions, context] = await Promise.all([
+          loadSelectionQuestions(db, 'standard'), multiplayerSelectionContext(db, actor, { room: cmd.roomId }),
+        ]);
+        const available = filterDeck(questions, room.settings.filters);
         if (available.length < room.settings.rounds) packet = { view: room, notice: 'deck_unavailable' };
         else {
-          const deck = privateDeck(sampleQuestions(available, room.settings.rounds, {}));
+          const deck = privateDeck(sampleQuestions(available, room.settings.rounds, {}, undefined, context?.recent));
           packet = await action('start', cmd.roomId, { version: cmd.version, deck });
         }
       }
@@ -135,6 +141,14 @@ export async function POST(request: Request) {
     if (packet.error === 'invalid_settings')
       return problem('These room settings are unavailable. Guest hosts must allow guests.', 400);
     if (packet.error || (!packet.view && !packet.left)) return problem('That room is unavailable.', 404);
+    if (packet.view) {
+      const view = packet.view;
+      const question = view.question ?? (view.phase === 'results' ? view.results.at(-1)?.question : undefined);
+      packet.view = attachFeedbackContext(request, view, {
+        area: view.mode === 'ranked' ? 'ranked' : view.enhanced ? 'enhanced' : 'multiplayer',
+        matchId: view.id, round: view.round || undefined, questionId: question?.id,
+      });
+    }
     function reportFallback(reason: 'credentials_unavailable' | 'subscription_failed') {
       // Reports are accepted only after a successful room operation and bounded
       // per actor across instances. Monitoring stays off the gameplay path.

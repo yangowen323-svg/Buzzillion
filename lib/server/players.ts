@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AchievementAward, CategoryStat, GuestMatch, Match, PlayerData, Preferences, Profile, Totals } from '../account/contracts';
+import type { AchievementAward, CategoryStat, ExtendedAchievements, GuestMatch, Match, PlayerData, Preferences, Profile, Totals } from '../account/contracts';
 import type { summarizeMatch } from '../account/progression';
 import { exportRanked } from './ranked';
 import { cosmeticsExport } from './cosmetics';
@@ -64,6 +64,10 @@ export async function playerData(db: SupabaseClient, id: string, part: 'overview
   ]);
   return { totals: checked<Totals | null>(totals), categories: checked<CategoryStat[]>(categories),
     achievements: checked<AchievementAward[]>(achievements), matches: checked<Match[]>(games), guest: [], hasMore: false };
+}
+
+export async function extendedAchievements(id: string) {
+  return checked<ExtendedAchievements>(await database(true).rpc('account_extended_achievements', { p_user: id }));
 }
 
 function multiplayerPage(db: SupabaseClient, id: string, from: number, size: number) {

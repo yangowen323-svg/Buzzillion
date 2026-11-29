@@ -1,0 +1,11 @@
+.controls { display: flex; align-items: end; gap: .75rem; flex-wrap: wrap; margin-block: 1rem; }
+.controls label { display: grid; gap: .35rem; }
+.stack { display: grid; gap: 1rem; margin-block: 1rem; }
+.items { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.item { display: flex; justify-content: space-between; gap: .75rem; align-items: center; width: 100%; text-align: left; white-space: normal; }
+.entry { min-width: 0; overflow-wrap: anywhere; }
+.preline { white-space: pre-wrap; overflow-wrap: anywhere; }
+.field { display: flex !important; gap: .5rem; align-items: start; }
+.field input { width: auto; margin-top: .25rem; }
+.review textarea { width: 100%; color: inherit; background: var(--surface, #17171b); border: 1px solid #5c5b66; border-radius: .4rem; padding: .6rem; }
+.detail { scroll-margin-block-start: 1rem; }

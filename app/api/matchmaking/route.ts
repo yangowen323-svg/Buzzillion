@@ -4,8 +4,8 @@ import { privateDeck } from '@/lib/multiplayer/deck';
 import { json, limit, problem, readJson, requestIp, sameOrigin } from '@/lib/server/http';
 import { minute, operationLog, rateGate } from '@/lib/server/operations';
 import { sampleQuestions } from '@/lib/server/question-repository';
+import { loadSelectionQuestions, multiplayerSelectionContext } from '@/lib/server/question-selection';
 import { authClient, config, database } from '@/lib/server/supabase';
-import { loadBank } from '@/lib/server/wiki-bank';
 
 export const runtime = 'nodejs';
 
@@ -81,23 +81,28 @@ export async function POST(request: Request) {
 
     stage = 'question_bank';
     let payload: object = command.action === 'join' && !guest ? { ...command, loadout: undefined } : command;
-    if (command.action === 'join' && command.mode === 'ranked' && (await loadBank()).source !== 'wiki') {
+    if (command.action === 'join' && command.mode === 'ranked' && (await loadSelectionQuestions(db, 'ranked')).length < 7) {
       operationLog({ event: 'matchmaking_unavailable', stage });
       return problem('Ranked is offline until a fresh, verified question bank is installed.', 503);
     }
     if (command.action === 'accept') {
-      const bank = await loadBank();
-      if (bank.questions.length < 7) {
-        operationLog({ event: 'matchmaking_unavailable', stage });
-        return problem('Verified public-match questions are currently unavailable.', 503);
+      const context = await multiplayerSelectionContext(db, actor, { offer: command.offer });
+      if (context) {
+        const ranked = context.mode === 'ranked';
+        const enhanced = context.mode === 'casual-enhanced';
+        const questions = await loadSelectionQuestions(db, ranked ? 'ranked' : 'standard');
+        const count = enhanced ? 10 : 7;
+        if (questions.length >= count) {
+          const deck = privateDeck(sampleQuestions(questions, count, {}, undefined, context.recent));
+          payload = { ...command, [enhanced ? 'enhDeck' : 'deck']: deck, bank: ranked ? 'wiki' : undefined };
+        }
       }
-      payload = { ...command, deck: privateDeck(sampleQuestions(bank.questions, 7, {})),
-        enhDeck: bank.questions.length>=10 ? privateDeck(sampleQuestions(bank.questions,10,{})) : null, bank: bank.source };
     }
     stage = 'queue';
     const result = await db.rpc('queue_action', { p_actor: actor, p_guest: guest, p_action: command.action, p_data: payload });
     if (result.error) throw new Error('Queue operation failed.');
-    if (!result.data || result.data.notice === 'unavailable') operationLog({ event: 'matchmaking_unavailable', stage });
+    if (result.data?.notice === 'question_bank') operationLog({ event: 'matchmaking_unavailable', stage: 'question_bank' });
+    else if (!result.data || result.data.notice === 'unavailable') operationLog({ event: 'matchmaking_unavailable', stage });
     if (await gate('maintenance', 1, 120).catch(() => false)) {
       // Maintenance runs after the actor transaction. Failure is recoverable on later requests.
       const { error } = await db.rpc('queue_cleanup');

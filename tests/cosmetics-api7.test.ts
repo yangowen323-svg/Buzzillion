@@ -41,7 +41,7 @@ it('allows public previews while returning only owner equipment to a signed-in c
   expect(offline.headers.get('cache-control')).toBe('private, no-store');
   const page = await offline.json();
   expect(page.state).toBe('offline');
-  expect(page.catalog).toHaveLength(50);
+  expect(page.catalog).toHaveLength(75);
   expect(fixture.rpc).not.toHaveBeenCalled();
   fixture.configured = true;
   expect(await (await GET(new Request(endpoint + '?view=equipped'))).json()).toEqual({ equipped: {}, reducedMotion: false });

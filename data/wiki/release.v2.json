@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "snapshotSha256": "08b2f916079c501d409bad647af52eaa2d82e467fbd763d88517fd32bf480180",
+  "approvedOn": "2026-11-29",
+  "approvedBy": "Buzzillion Phase 9 source review",
+  "reviewNote": "Approve the curated Phase 9 fact tables and their deterministic 500-question snapshot. Includes the 128 unchanged legacy question revisions. Historical and patch-sensitive entries remain ineligible for Ranked and Daily Challenges."
+}

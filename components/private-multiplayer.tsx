@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
-import { ArrowRight, Clipboard, Clock3, Crown, Radio, Trophy, UsersRound } from 'lucide-react';
+import { ArrowRight, Clipboard, Crown, Radio, Trophy, UsersRound } from 'lucide-react';
 import { categories, generatedDifficulty } from '@/lib/game/schema';
 import {
   defaultSettings,
@@ -20,6 +20,8 @@ import { AccountFrame } from './account-frame';
 import { EnhancedBreakdown, EnhancedControls, LoadoutPicker, saveGuestLoadout } from './enhanced-controls';
 import { CosmeticRankTrim, CosmeticReveal, cosmeticThemeStyle } from './cosmetic-art';
 import { useCosmeticPresentation } from './use-cosmetics';
+import { RoundTimer } from './round-timer';
+import { FeedbackLink } from './feedback-link';
 
 const path = '/api/multiplayer';
 const storage = 'buzzillion:private-room';
@@ -347,6 +349,8 @@ function Round({
   reveal?: string;
 }) {
   const [answer, setAnswer] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, [room.phase, room.round]);
   const me = room.members.find((member) => member.id === room.me);
   const round = room.results.find((result) => result.round === room.round);
   return (
@@ -355,18 +359,16 @@ function Round({
         <p className="eyebrow">
           ROUND {room.round} / {room.settings.rounds}
         </p>
-        <p className="mp-timer" role="timer" aria-label="Time remaining">
-          <Clock3 size={17} />
-          {seconds}s
-        </p>
+        <div className="mp-timer"><RoundTimer seconds={seconds} warn={room.phase === 'question'}
+          label={room.phase === 'countdown' ? 'Time until question opens' : room.phase === 'reveal' ? 'Time until next round' : undefined} /></div>
         {room.phase === 'countdown' ? (
           <>
-            <h1>{room.round === 1 ? (room.mode ? 'Match lobby' : 'Get ready') : 'Next round'}</h1>
+            <h1 tabIndex={-1} ref={heading}>{room.round === 1 ? (room.mode ? 'Match lobby' : 'Get ready') : 'Next round'}</h1>
             <p className="subheading">The question opens when the countdown ends.</p>
           </>
         ) : (
           <>
-            <h1>{room.question?.prompt}</h1>
+            <h1 tabIndex={-1} ref={room.phase === 'question' ? heading : undefined}>{room.question?.prompt}</h1>
             <p className="subheading">
               {room.question?.category} · {room.question?.difficulty}
             </p>
@@ -390,6 +392,7 @@ function Round({
                 id="mp-answer"
                 placeholder="Type your answer…"
                 autoComplete="off"
+                enterKeyHint="go"
                 maxLength={120}
                 value={answer}
                 onChange={(e) => setAnswer(e.target.value)}
@@ -402,7 +405,7 @@ function Round({
         <EnhancedControls room={room} seconds={seconds} busy={busy} send={send} />
         {room.phase === 'reveal' && round && (
           <div className="account-spaced">
-            <h2>Round results</h2><CosmeticReveal id={reveal} />
+            <h2 tabIndex={-1} ref={heading}>Round results</h2><CosmeticReveal id={reveal} />
             {room.enhanced ? <EnhancedBreakdown room={room} round={room.round} /> : <p className="subheading">
               You earned {round.scores.find((score) => score.id === room.me)?.points ?? 0} points.
             </p>}
@@ -420,6 +423,7 @@ function Round({
             ) : (
               <p className="subheading">No valid answers were submitted.</p>
             )}
+            <FeedbackLink context={room.feedbackContext} />
           </div>
         )}
       </section>
@@ -444,6 +448,7 @@ function Final({ room, rankTrim }: { room: RoomView; rankTrim?: string }) {
       <section className="panel player-panel">
         <p className="eyebrow">{matchLabel(room)}</p>
         <h1>Final results</h1>
+        <FeedbackLink context={room.feedbackContext} />
         {rating && <div className="competitive-rating">
           <CosmeticRankTrim id={rankTrim}><RankEmblem tier={tier}/></CosmeticRankTrim>
           <div><strong>{divisions[tier].label} · {rating.after} rating</strong>
@@ -836,7 +841,10 @@ export function PrivateMultiplayer({ enabled, invite, publicRoom, solo = false, 
             </p>
           )}
           {room.phase === 'lobby' ? (
-            <Lobby key={JSON.stringify(room.settings)} room={room} busy={busy} send={send} />
+            <>
+              <Lobby key={JSON.stringify(room.settings)} room={room} busy={busy} send={send} />
+              {room.feedbackContext && <div className="account-spaced"><FeedbackLink context={room.feedbackContext} /></div>}
+            </>
           ) : room.phase === 'results' ? (
             <Final room={room} rankTrim={equipment.rank} />
           ) : (

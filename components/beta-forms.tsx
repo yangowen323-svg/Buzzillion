@@ -1,8 +1,9 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Send } from 'lucide-react';
-import { feedbackAreas } from '@/lib/beta/feedback';
+import { feedbackAreas, feedbackKinds } from '@/lib/beta/feedback';
+import { feedbackContextStorage } from './feedback-link';
 import { accountRequest } from './account-client';
 import styles from './beta.module.css';
 
@@ -41,7 +42,20 @@ export function BetaFeedback() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
+  const [context, setContext] = useState<string>();
   const attempt = useRef<{ payload: string; id: string }>(null);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try { setContext(sessionStorage.getItem(feedbackContextStorage) ?? undefined); } catch { /* General feedback remains available. */ }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  function clearContext() {
+    try { sessionStorage.removeItem(feedbackContextStorage); } catch { /* Nothing to clear. */ }
+    setContext(undefined);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,7 +63,7 @@ export function BetaFeedback() {
     setSent(false);
     const form = event.currentTarget;
     const { kind, area, message } = Object.fromEntries(new FormData(form));
-    const data = { kind, area, message: typeof message === 'string' ? message.trim() : '' };
+    const data = { kind, area: area ?? 'other', message: typeof message === 'string' ? message.trim() : '', context };
     const payload = JSON.stringify(data);
     if (attempt.current?.payload !== payload) attempt.current = { payload, id: crypto.randomUUID() };
 
@@ -57,6 +71,7 @@ export function BetaFeedback() {
     try {
       await accountRequest('/api/beta/feedback', { ...data, requestId: attempt.current.id });
       attempt.current = null;
+      clearContext();
       form.reset();
       setSent(true);
     } catch (failure) {
@@ -69,14 +84,16 @@ export function BetaFeedback() {
   return <form className={'account-form ' + styles.form} method="post" action="/api/beta/feedback" onSubmit={submit}>
     <div className={styles.filters}>
       <label>Type
-        <select name="kind"><option value="bug">Bug report</option><option value="feedback">Player feedback</option></select>
+        <select name="kind">{Object.entries(feedbackKinds).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select>
       </label>
-      <label>Area
+      {!context && <label>Area
         <select name="area" defaultValue="other">
           {Object.entries(feedbackAreas).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
         </select>
-      </label>
+      </label>}
     </div>
+    {context && <p className="account-notice">This report includes a gameplay reference.{' '}
+      <button className="text-button" type="button" onClick={clearContext}>Remove reference</button></p>}
     <label>Message
       <textarea className={styles.message} name="message" required minLength={10} maxLength={1500}
         rows={6} aria-describedby="beta-message-help"/>

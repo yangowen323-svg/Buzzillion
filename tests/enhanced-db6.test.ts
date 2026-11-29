@@ -215,3 +215,44 @@ it('simulates 10,000 matches across every loadout with a bounded score and conse
   expect(result.maximum).toBeLessThanOrEqual(1408);
   expect(result.average).toBeGreaterThan(result.baseline);
 },60_000);
+
+it('checks every loadout under different skill, timing, strategy, and roster assumptions', async () => {
+  await db.exec(await readFile('tests/support/enhanced-matrix9.sql', 'utf8'));
+  const matrix = await one<{
+    scenario: string; strategy: string; loadout: string[]; average: number; baseline: number; max: number;
+    trials: number; earned: number; spent: number; ending: number; usage: number[]; contribution: number[];
+    spendByAbility: number[];
+  }[]>('select pg_temp.enhanced_matrix() as value');
+  const groups = new Map<string, typeof matrix>();
+  const byAbility = Array.from({ length: 6 }, () => ({ uses: 0, points: 0, energy: 0 }));
+  let maximum = 0;
+  for (const row of matrix) {
+    const key = row.scenario + '/' + row.strategy;
+    const group = groups.get(key) ?? [];
+    group.push(row);
+    groups.set(key, group);
+    expect(row.trials).toBe(48);
+    expect(row.earned + 3 * row.trials).toBe(row.spent + row.ending);
+    expect(row.spent).toBe(row.spendByAbility.reduce((total, energy) => total + energy, 0));
+    expect(row.average).toBeGreaterThanOrEqual(row.baseline);
+    expect(row.max).toBeLessThanOrEqual(1408);
+    maximum = Math.max(maximum, row.max);
+    byAbility.forEach((ability, index) => {
+      ability.uses += row.usage[index];
+      ability.points += row.contribution[index];
+      ability.energy += row.spendByAbility[index];
+    });
+  }
+  expect(groups.size).toBe(15);
+  expect(matrix.length).toBe(300);
+  expect(byAbility.every(ability => ability.energy > 0 && ability.points > 0)).toBe(true);
+  const leaders = Array.from(groups, ([group, rows]) => {
+    expect(new Set(rows.map(row => row.loadout.join('/'))).size).toBe(20);
+    expect(new Set(rows.map(row => row.baseline)).size).toBe(1);
+    const [winner, runnerUp] = rows.toSorted((left, right) => right.average - left.average);
+    return { group, baseline: winner.baseline, loadout: winner.loadout, score: winner.average,
+      lead: +(winner.average - runnerUp.average).toFixed(2),
+      phase6Leader: rows.find(row => row.loadout.join('/') === 'haste/inspire/conversion')?.average };
+  });
+  console.info('Enhanced matrix (synthetic)', JSON.stringify({ games: 14_400, maximum, leaders, byAbility }));
+}, 60_000);

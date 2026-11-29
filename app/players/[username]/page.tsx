@@ -10,6 +10,8 @@ import { publicEquippedCosmetics } from '@/lib/server/cosmetics';
 import { CosmeticAvatar, CosmeticBanner, CosmeticRankTrim, CosmeticTitle } from '@/components/cosmetic-art';
 import type { EquippedCosmetics } from '@/lib/cosmetics/catalog';
 
+export const metadata = { title: 'Player profile | Buzzillion' };
+
 export const dynamic = 'force-dynamic';
 export default async function PublicPlayer({ params }: { params: Promise<{ username: string }> }) {
   const name = usernameSchema.safeParse((await params).username);

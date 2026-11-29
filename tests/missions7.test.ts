@@ -202,13 +202,14 @@ it('persists nine achievement receipts from verified sources alone', async () =>
   }
   await db.query("select public.season_add_xp($1,$2,'achievement:verified-season',1000)",[user,active]);
   await db.query('select public.p7_check_achievements($1)',[user]);
-  const achievements = (await overview(user)).achievements;
+  const allAchievements = (await overview(user)).achievements;
+  const achievements = allAchievements.filter(a => !a.key.startsWith('p9-'));
   expect(achievements).toHaveLength(9);
   expect(achievements.filter(a => !a.earnedAt || a.progress !== a.target)).toEqual([]);
   const foreign = (await overview(other)).achievements;
   expect(foreign.every(a => !a.earnedAt && a.progress === 0)).toBe(true);
   await db.query('select public.p7_check_achievements($1)',[user]);
-  expect((await overview(user)).achievements).toEqual(achievements);
+  expect((await overview(user)).achievements).toEqual(allAchievements);
 });
 
 it('grants only the server access to mission RPCs and protects raw player data', async () => {

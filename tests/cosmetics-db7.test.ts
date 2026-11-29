@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { cosmeticCatalog, type CosmeticsView } from '../lib/cosmetics/catalog';
+import { firstBloomCatalog, type CosmeticsView } from '../lib/cosmetics/catalog';
 
 const player = randomUUID();
 const existing = randomUUID();
@@ -48,7 +48,7 @@ afterAll(async () => db?.close());
 it('ships a complete catalog and awards free cosmetics from profile and verified achievement rows', async () => {
   const catalog = await db.query('select id,slot,collection from public.cos_catalog order by id');
   expect(catalog.rows).toHaveLength(50);
-  expect(catalog.rows).toEqual(cosmeticCatalog.map(({ id, slot, collection }) => ({ id, slot, collection }))
+  expect(catalog.rows).toEqual(firstBloomCatalog.map(({ id, slot, collection }) => ({ id, slot, collection }))
     .sort((a, b) => a.id.localeCompare(b.id)));
   expect((await personal(existing))?.ownership).toEqual(expect.arrayContaining([
     expect.objectContaining({ cosmeticId: 'first-bloom-avatar', source: 'profile' }),

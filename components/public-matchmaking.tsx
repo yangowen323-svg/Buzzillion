@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Clock3, Radio, ShieldCheck, UsersRound, Zap } from 'lucide-react';
+import { ArrowRight, Radio, ShieldCheck, UsersRound, Zap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { QueueCommand, QueueStatus } from '@/lib/competitive/contracts';
 import { AccountFrame } from './account-frame';
 import { RankEmblem } from './rank-emblem';
 import { readGuestLoadout } from './enhanced-controls';
+import { RoundTimer } from './round-timer';
 
 const notice = {
   verified_required: 'Sign in with a verified account to use this queue.',
@@ -110,7 +111,7 @@ export function PublicMatchmaking({ enabled }: { enabled: boolean }) {
         <div><h1>Find a match</h1><p className="subheading">Same questions. Same clock. Play for practice or climb the ranks.</p></div>
         <Link href="/leaderboards" className="secondary">View leaderboards <ArrowRight size={16}/></Link>
       </div>
-      {error && <p role="alert" className="error account-spaced">{error}</p>}
+      {error && <div role="alert" className="error account-spaced">{error}<button type="button" disabled={busy} onClick={() => void send({ action: 'status' })}>Refresh queue</button></div>}
       {detail && <p className="account-notice account-spaced" role="status">
         {detail === 'cooldown'
           ? 'Ranked is on cooldown until ' + (queue.state === 'idle' && queue.deadline ? new Date(queue.deadline).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}) : 'your penalty ends') + '.'
@@ -137,6 +138,7 @@ export function PublicMatchmaking({ enabled }: { enabled: boolean }) {
             <button className="primary" disabled={busy} onClick={() => void send({action:'join',mode:'ranked'})}>Join Ranked <ArrowRight size={16}/></button>
             <Link href="/login" className="text-button">Sign in</Link>
             <Link href="/divisions" className="text-button">Rank divisions</Link>
+            <Link href="/help?topic=ranked" className="text-button support-link">Ranked guide</Link>
           </div>
         </section>
         <section id="casual-enhanced" className="panel player-panel competitive-card">
@@ -157,9 +159,8 @@ export function PublicMatchmaking({ enabled }: { enabled: boolean }) {
       : <section className="panel player-panel competitive-search account-spaced">
         <p className="eyebrow">{queue.mode === 'ranked' ? 'RANKED' : queue.mode === 'casual-enhanced' ? 'CASUAL ENHANCED' : 'CASUAL'}</p>
         <h2>{queue.state === 'searching' ? 'Searching for players' : queue.ready ? 'Match accepted' : 'Match found'}</h2>
-        <p className="mp-timer" role="timer" aria-label={queue.state === 'offered' ? 'Time to accept' : 'Time in queue'}><Clock3 size={18}/>
-          {queue.state === 'offered' ? remaining : elapsed}s
-        </p>
+        <div className="mp-timer"><RoundTimer seconds={queue.state === 'offered' ? remaining : elapsed}
+          label={queue.state === 'offered' ? 'Time to accept' : 'Time in queue'} warn={queue.state === 'offered' && !queue.ready} /></div>
         <p className="subheading">{queue.state === 'searching'
           ? queue.mode === 'ranked' ? 'The rating range widens as you wait.' : 'Keep this tab open while you search.'
           : queue.ready ? 'Waiting for the other players to accept.' : 'All players must accept before the match begins.'}</p>

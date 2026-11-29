@@ -3,10 +3,10 @@ import { guestMatchInput, preferencesInput, profileInput } from '@/lib/account/c
 import { json, limit, problem, readJson, sameOrigin } from '@/lib/server/http';
 import { minute, rateGate } from '@/lib/server/operations';
 import { authClient, clearSession, config, currentUser, database, isFresh } from '@/lib/server/supabase';
-import { exportPlayer, playerData, preferencesFor, profileFor, savePreferences } from '@/lib/server/players';
+import { exportPlayer, extendedAchievements, playerData, preferencesFor, profileFor, savePreferences } from '@/lib/server/players';
 
 const query = z.object({
-  part: z.enum(['viewer', 'overview', 'history', 'export']).default('viewer'),
+  part: z.enum(['viewer', 'overview', 'history', 'achievements', 'export']).default('viewer'),
   page: z.string().regex(/^[1-9][0-9]{0,4}$/).transform(Number).optional(),
 });
 const commands = z.discriminatedUnion('action', [
@@ -41,6 +41,12 @@ export async function GET(request: Request) {
       return new Response(JSON.stringify({ account: { id: user.id, email: user.email, createdAt: user.created_at }, ...data }, null, 2), {
         headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="buzzillion-account.json"', 'Cache-Control': 'private, no-store' },
       });
+    }
+    if (part === 'achievements') {
+      const [overview, achievements] = await Promise.all([
+        playerData(db, user.id, 'overview', 1), extendedAchievements(user.id),
+      ]);
+      return json({ ...overview, extendedAchievements: achievements });
     }
     return json(await playerData(db, user.id, part, page ?? 1));
   } catch { return problem('Player data is temporarily unavailable.', 503); }

@@ -51,7 +51,9 @@ jobs:
           npm install --prefix /tmp/buzz-pg --no-audit --no-fund pg@8.16.3
           node tests/support/phase8-migrations.mjs
           node tests/support/classic-native8.mjs
+          node tests/support/rarity-native9.mjs
       - run: npm run wiki:validate
+      - run: npm run wiki:validate -- --expansion
       - run: npm run build
       - run: node scripts/verify-production-build.mjs
       - name: Scan Git history with Gitleaks

@@ -14,7 +14,7 @@ export function BetaFrame({ title, children, home = '/beta' }: { title: string; 
         </Link>
       </div>
     </header>
-    <main id="beta-content" className={'site-width ' + styles.main}>
+    <main id="beta-content" className={'site-width ' + styles.main} tabIndex={-1}>
       <section className={'panel ' + styles.panel}>
         <h1>{title}</h1>
         {children}

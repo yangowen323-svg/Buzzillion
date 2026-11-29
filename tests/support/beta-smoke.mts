@@ -17,6 +17,7 @@ const rpc = {
   beta_session_valid: ['p_session', 'p_origin'],
   beta_redeem: ['p_code', 'p_session', 'p_origin', 'p_previous'],
   beta_file_feedback: ['p_session', 'p_origin', 'p_request', 'p_kind', 'p_area', 'p_message'],
+  beta_file_feedback_v2: ['p_session', 'p_origin', 'p_request', 'p_kind', 'p_area', 'p_message', 'p_context'],
   ops_gate: ['p_keys', 'p_limits', 'p_seconds'],
 };
 
@@ -111,6 +112,13 @@ try {
   await expect(page.getByRole('status')).toHaveText('Thanks, your message was sent to the beta team.');
   const feedback = await db.query('select message from public.beta_feedback');
   expect(feedback.rows).toEqual([{ message: 'Local beta smoke feedback from a tester.' }]);
+  const questionReport = await page.request.post(origin + '/api/beta/feedback', {
+    headers: { origin },
+    data: { requestId: randomUUID(), kind: 'difficulty', area: 'classic', message: 'Local question difficulty report.' },
+  });
+  expect(questionReport.ok()).toBe(true);
+  const moderation = await db.query("select status,context from public.beta_feedback where kind='difficulty'");
+  expect(moderation.rows).toEqual([{ status: 'new', context: {} }]);
 
   const outsider = await browser.newPage();
   await outsider.goto(origin + '/beta');

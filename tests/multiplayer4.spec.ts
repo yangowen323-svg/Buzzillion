@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import bank from '../data/wiki/questions.v1.json';
+import { releasedQuestions } from './support/released-questions';
 const site = 'http://127.0.0.1:3129/multiplayer';
 
 test('guest contexts join, ready, receive synchronized prompt and reconnect', async ({
@@ -32,7 +32,7 @@ test('guest contexts join, ready, receive synchronized prompt and reconnect', as
     await expect(partner.getByRole('textbox', { name: 'Your answer' })).toBeVisible({ timeout: 10_000 });
     const prompt = await page.locator('.mp-layout h1').textContent();
     await expect(partner.locator('.mp-layout h1')).toHaveText(prompt!);
-    const question = bank.questions.find((q) => q.prompt === prompt)!;
+    const question = (await releasedQuestions).find((q) => q.prompt === prompt)!;
     await page.getByRole('textbox', { name: 'Your answer' }).fill(question.answers[0].label);
     await page.getByRole('button', { name: 'Submit answer' }).click();
     await expect(page.getByText('Answer locked in. Results appear when time is up.')).toBeVisible();

@@ -3,6 +3,7 @@ import type { BetaFeature } from './config';
 const publicPaths = new Set([
   '/beta', '/api/beta/redeem', '/maintenance', '/feature-unavailable',
   '/privacy', '/terms', '/community-guidelines', '/attribution', '/asset-licenses.txt', '/api/health',
+  '/robots.txt', '/opengraph-image',
 ]);
 const feedbackPaths = new Set(['/feedback', '/api/beta/feedback']);
 

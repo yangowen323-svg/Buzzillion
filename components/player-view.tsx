@@ -5,8 +5,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Award, CircleCheck, Download, Flame, History, LockKeyhole, Settings2, Target, Trophy } from 'lucide-react';
-import { avatars, type Match, type PlayerData, type Preferences, type Profile, type Viewer } from '@/lib/account/contracts';
+import { avatars, type CareerAchievement, type Match, type PlayerData, type Preferences, type Profile, type Viewer } from '@/lib/account/contracts';
 import { achievementCatalog, achievementProgress, classification, levelForXp } from '@/lib/account/progression';
+import { enhancedAchievements } from '@/lib/enhanced/contracts';
 import { categories } from '@/lib/game/schema';
 import type { MultiplayerResult, MultiplayerStats } from '@/lib/multiplayer/contracts';
 import { loadSave, writeSave } from '@/lib/progression';
@@ -30,6 +31,45 @@ function HistoryList({ matches }: { matches: Match[] }) {
     <div><strong>{match.correct}/7 correct</strong><small>{Math.round(match.duration_ms / 1000)}s · +{match.xp} XP</small></div>
     <strong className="accent-text">{match.score} pts</strong>
   </li>)}</ul>;
+}
+
+function AchievementCollection({ data }: { data: PlayerData }) {
+  const classic: CareerAchievement[] = achievementCatalog.map(([key, title, description]) => {
+    const earnedAt = data.achievements.find(award => award.key === key)?.earned_at ?? null;
+    const { value: progress, target } = achievementProgress(key, data.totals, data.categories, Boolean(earnedAt));
+    return { key, title, description, earnedAt, progress, target };
+  });
+  const extra = data.extendedAchievements;
+  const enhanced: CareerAchievement[] = enhancedAchievements.map(([key, title, description]) => {
+    const earnedAt = extra?.enhanced[key] ?? null;
+    return { key, title, description, earnedAt, progress: Number(Boolean(earnedAt)), target: 1 };
+  });
+  const groups = [
+    { id: 'classic', title: 'Classic', awards: classic },
+    { id: 'enhanced', title: 'Enhanced', awards: extra ? enhanced : [] },
+    { id: 'career', title: 'Career', awards: extra?.career ?? [] },
+  ];
+  const awards = groups.flatMap(group => group.awards);
+  return <>
+    <section className="panel player-panel">
+      <h1>Achievements</h1>
+      <p className="subheading">{awards.filter(award => award.earnedAt).length} of {awards.length} earned</p>
+    </section>
+    {groups.filter(group => group.awards.length).map(group => <section key={group.id}
+      className="panel player-panel account-spaced" aria-labelledby={`achievement-group-${group.id}`}>
+      <h2 id={`achievement-group-${group.id}`}>{group.title}</h2>
+      <ul className="achievement-grid">{group.awards.map(({ key, title, description, earnedAt, progress, target }) => (
+        <li key={key} data-earned={Boolean(earnedAt)}>
+          <span className="mode-icon classic" aria-hidden="true">{earnedAt ? <Award size={20}/> : <LockKeyhole size={18}/>}</span>
+          <h3>{title}</h3><p>{description}</p>
+          {earnedAt ? <small>Earned {date(earnedAt)}</small> : <>
+            {target > 1 && <progress className="player-progress" aria-label={`${title} progress`} value={progress} max={target}/>}
+            <small>{target > 1 ? `${progress.toLocaleString()} / ${target.toLocaleString()}` : 'Locked'}</small>
+          </>}
+        </li>
+      ))}</ul>
+    </section>)}
+  </>;
 }
 
 function MultiplayerSummary() {
@@ -201,7 +241,8 @@ export function PlayerView({ section }: { section: Section }) {
         const account = await accountRequest<Viewer>('/api/account/data', undefined, signal);
         setViewer(account);
         if (account.state === 'account' && section !== 'settings') {
-          setData(await accountRequest<PlayerData>(`/api/account/data?part=${section === 'history' ? 'history' : 'overview'}&page=${page}`, undefined, signal));
+          const part = section === 'profile' ? 'overview' : section;
+          setData(await accountRequest<PlayerData>(`/api/account/data?part=${part}&page=${page}`, undefined, signal));
         }
       } catch (cause) { if (!controller.signal.aborted) setError((cause as Error).message); }
     })();
@@ -238,17 +279,7 @@ export function PlayerView({ section }: { section: Section }) {
               <p className="subheading">Unverified browser records</p><ul className="account-match-list">{data.guest.map(match => <li key={match.id}>
                 <span>{date(match.playedAt)}</span><span>{match.correct}/7 correct</span><strong>{match.score} pts</strong>
               </li>)}</ul></section>}
-          </> : <section className="panel player-panel"><h1>Achievements</h1><p className="subheading">{data.achievements.length} of {achievementCatalog.length} earned</p>
-            <ul className="achievement-grid">{achievementCatalog.map(([id, name, description]) => {
-              const award = data.achievements.find(achievement => achievement.key === id);
-              const { value, target } = achievementProgress(id, data.totals, data.categories, !!award);
-              return <li key={id} data-earned={!!award}><span className="mode-icon classic">{award ? <Award size={20} /> : <LockKeyhole size={18} />}</span>
-                <h2>{name}</h2><p>{description}</p>
-                {award ? <small>Earned {date(award.earned_at)}</small> : <>
-                  <progress className="player-progress" aria-label={`${name} progress`} value={value} max={target} />
-                  <small>{value.toLocaleString()} / {target.toLocaleString()}</small>
-                </>}</li>;
-            })}</ul></section>}
+          </> : <AchievementCollection data={data}/>}
       </>}
   </AccountFrame>;
 }

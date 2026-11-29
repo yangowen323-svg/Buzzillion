@@ -20,6 +20,10 @@ export type Totals = {
 };
 export type CategoryStat = { category: string; correct: number; total: number };
 export type AchievementAward = { key: string; earned_at: string };
+export type CareerAchievement = {
+  key: string; title: string; description: string; earnedAt: string | null; progress: number; target: number;
+};
+export type ExtendedAchievements = { enhanced: Record<string, string>; career: CareerAchievement[] };
 export type Viewer =
   | { state: 'offline' | 'guest' }
   | { state: 'onboarding'; preferences: null }
@@ -28,4 +32,5 @@ export type Viewer =
 export type PlayerData = {
   totals: Totals | null; categories: CategoryStat[]; achievements: AchievementAward[];
   matches: Match[]; guest: GuestMatch[]; hasMore: boolean;
+  extendedAchievements?: ExtendedAchievements;
 };

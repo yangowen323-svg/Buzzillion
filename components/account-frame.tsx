@@ -22,7 +22,7 @@ export function AccountFrame({ children, reducedMotion, style }: {
       <Link href="/" className="brand"><Image src="/mark.svg" width={35} height={35} alt="" />Buzzillion<span className="brand-dot">.</span></Link>
       <Link className="text-button" href="/"><ArrowLeft size={16} /> Play Classic</Link>
     </div></header>
-    <main id="account-content" className="site-width account-main">{children}</main>
+    <main id="account-content" className="site-width account-main" tabIndex={-1}>{children}</main>
     <footer className={`site-footer ${styles.footer}`}><div className="site-width footer-inner"><LegalLinks /></div></footer>
   </div>;
 }

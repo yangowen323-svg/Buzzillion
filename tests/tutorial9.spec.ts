@@ -1,0 +1,92 @@
+import { expect, test } from '@playwright/test';
+
+test('opens the optional tutorial, practices three mechanics, and replays after finishing', async ({ page }) => {
+  await page.goto('/');
+  const help = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'How to play' });
+  await help.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeFocused();
+  await help.click();
+  await page.getByRole('link', { name: 'Open interactive tutorial' }).click();
+  await expect(page.getByRole('heading', { name: 'How to play Buzzillion' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Skip tutorial' })).toHaveAttribute('href', '/');
+  const answer = page.getByRole('textbox', { name: 'Your practice answer' });
+  await answer.fill('square');
+  await answer.press('Enter');
+  await expect(answer).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByRole('status').filter({ hasText: 'Try again.' })).toBeVisible();
+  await answer.fill('Circle');
+  await answer.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Correct. A circle has no corners.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await expect(page.getByRole('heading', { name: 'Find a rarer answer' })).toBeFocused();
+  await page.getByRole('button', { name: 'Common answer' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '21 points' })).toBeVisible();
+  await page.getByRole('button', { name: 'Rare answer' }).click();
+  await expect(page.getByRole('button', { name: 'Rare answer', pressed: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '83 points' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next step' }).click();
+  const meter = page.getByRole('meter', { name: /Practice energy/ });
+  const initial = Number(await meter.getAttribute('value'));
+  await page.getByRole('button', { name: 'Use Haste' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /Haste spent \d+ energy and added \d+ seconds/ })).toBeVisible();
+  expect(Number(await meter.getAttribute('value'))).toBeLessThan(initial);
+
+  await page.getByRole('navigation', { name: 'Tutorial topics' }).getByRole('button', { name: 'Multiplayer', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Play the same rounds together' })).toBeFocused();
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await expect(page.getByRole('heading', { name: 'Climb the Ranked divisions' })).toBeFocused();
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await expect(page.getByRole('heading', { name: 'Play for daily and seasonal progress' })).toBeFocused();
+  await page.getByRole('button', { name: 'Finish tutorial' }).click();
+  await expect(page.getByRole('heading', { name: 'Ready to play' })).toBeFocused();
+  await page.getByRole('button', { name: 'Replay tutorial' }).click();
+  await expect(page.getByRole('heading', { name: 'Answer a question' })).toBeFocused();
+  await expect(answer).toHaveValue('');
+});
+
+test('supports reduced motion, narrow layout, and keyboard play without onboarding', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/help?topic=ranked');
+  await expect(page.getByRole('heading', { name: 'Climb the Ranked divisions' })).toBeVisible();
+  await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 320);
+  await page.getByRole('link', { name: 'Skip tutorial' }).click();
+  await expect(page.getByRole('button', { name: 'Play Classic', exact: true })).toBeVisible();
+  const skipContent = page.getByRole('link', { name: 'Skip to content' });
+  await expect(skipContent).toHaveAttribute('href', '#content');
+  await skipContent.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  const settings = page.getByRole('button', { name: 'Settings' });
+  expect((await settings.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect(settings).toHaveCSS('transition-duration', '0s');
+  await page.getByRole('button', { name: 'Play Classic', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const question = page.locator('.question-panel h1');
+  await expect(question).toBeFocused();
+  await expect(page.getByRole('timer')).toHaveAttribute('aria-live', 'off');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Your answer' })).toBeFocused();
+  await page.getByRole('button', { name: 'Skip question' }).click();
+  await expect(page.getByRole('heading', { name: 'Question skipped' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Round 2 / 7')).toBeVisible();
+  await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 320);
+});
+
+test('offers a recovery path when the connection drops or the page is missing', async ({ page }) => {
+  await page.goto('/');
+  await page.route('**/api/classic', route => route.abort('internetdisconnected'));
+  await page.getByRole('button', { name: 'Play Classic', exact: true }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Connection interrupted.');
+  await page.unroute('**/api/classic');
+  await page.getByRole('button', { name: 'Play Classic', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Your answer' })).toBeVisible();
+
+  expect((await page.goto('/missing-page-tutorial-check'))?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await page.getByRole('link', { name: 'Return to lobby' }).click();
+  await expect(page.getByRole('button', { name: 'Play Classic', exact: true })).toBeVisible();
+});

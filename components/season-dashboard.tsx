@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccountFrame } from '@/components/account-frame';
 import { accountRequest } from '@/components/account-client';
 import { CosmeticPreview } from '@/components/cosmetic-art';
-import { cosmeticById, cosmeticCatalog } from '@/lib/cosmetics/catalog';
+import { cosmeticById, firstBloomCatalog } from '@/lib/cosmetics/catalog';
 import { archivePageLimit, missionModeLabels, type Mission, type MissionOverview, type Season, type SeasonArchiveResponse, type SeasonResponse, type SeasonStanding } from '@/lib/season/contracts';
 import styles from './season-dashboard.module.css';
 
@@ -19,7 +19,7 @@ const formatNumber = new Intl.NumberFormat('en-US');
 const firstBloomPreview: Season = {
   id: 'first-bloom', name: 'The First Bloom', status: 'upcoming', startsAt: null, endsAt: null,
   durationDays: 60, maxLevel: 50, resetPercent: 0, xp: 0, level: 0, ranked: null,
-  xpLeaderboard: [], rankedLeaderboard: [], rewards: cosmeticCatalog.map((item, index) => ({ level: index + 1, cosmetic: item.id, earned: false })),
+  xpLeaderboard: [], rankedLeaderboard: [], rewards: firstBloomCatalog.map((item, index) => ({ level: index + 1, cosmetic: item.id, earned: false })),
 };
 
 function DateLabel({ value, dateOnly = false }: { value: string; dateOnly?: boolean }) {

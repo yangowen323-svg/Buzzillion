@@ -52,3 +52,23 @@ The Phase 7 production artifact measured 620 ms median LCP, 0.03 median CLS, and
 The Phase 8 production artifact measured 780 ms median LCP, 0.03 median CLS, 232,724 compressed homepage JavaScript bytes, and 101.4 ms median document TTFB under the same local conditions. All 27 browser JavaScript chunks totaled 445,507 gzip bytes across all routes. These are local lab comparisons, with request-specific CSP enabled in Phase 8. INP and hosted traffic remain open measurements.
 
 The local enabled-beta browser smoke exercised proxy denial, invite redemption, cookie persistence, single-use rejection, feedback persistence, and revocation against a disposable PostgreSQL WASM fixture. It did not contact hosted Auth, Realtime, or Vercel.
+
+## Phase 9 launch checks
+
+- [ ] Have the owner approve stack consolidation, provide protected Supabase and Vercel staging projects, and review fan-project attribution and legal copy.
+- [ ] Apply 01400, 01450, 01500 and 01600 after the Phase 8 migrations. Keep The First Bloom unscheduled.
+- [ ] Check invitation gating and no-index controls. Test approved previews through the exact staging origin with real Auth email, Realtime and disconnected recovery.
+- [ ] Have authorized staff exercise question and feedback review, configure independent publication review, and verify that in-progress matches survive a question retirement.
+- [ ] Collect qualifying Ranked samples before scheduling empirical rarity publication. Review score shifts and Enhanced ability usage with hosted beta evidence.
+- [ ] Verify device and browser coverage, field Core Web Vitals and hosting capacity during authorized staged testing.
+
+Phase 9 native PostgreSQL 17.12 verification used logical WAL and covered a fresh install and 16 upgrade starting points. The tests check schema and privilege convergence, rollback and retry, preservation of prior records, concurrent Classic settlement, and both race orders between rarity snapshot publication and a match start.
+
+| Local mobile homepage metric | Phase 8 | Phase 9 |
+| --- | ---: | ---: |
+| Median LCP | 792 ms | 624 ms |
+| Median CLS | 0.03 | 0.03 |
+| Compressed JavaScript requested | 232,724 bytes | 244,863 bytes |
+| Median document TTFB | 101.6 ms | 101.7 ms |
+
+The two production builds were compared under the same five-sample Chromium 158 profile with Pixel 7 emulation, 4× CPU throttling, 1.5 Mbps downstream, and 100 ms network latency. The Phase 9 homepage requested 12,139 more compressed JavaScript bytes. Hosted measurements and field INP remain pending.
