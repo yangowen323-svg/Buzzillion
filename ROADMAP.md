@@ -38,11 +38,17 @@
 - Server-owned energy, deadlines, cooldowns, streaks, ability effects, and final conversion.
 - Enhanced account history, achievements, bounded daily XP, and deterministic balance simulations.
 
+## Phase 7 · Seasonal progression and daily play
+
+- Scheduled seasons with a free reward track, archived standings, and opt-in Ranked transitions.
+- Seven-round Daily Challenge with one official account attempt, guest practice, spoiler-free share results, and a UTC leaderboard.
+- Configurable daily and weekly missions, 50 original cosmetic unlocks, and nine verified achievements.
+- Restricted administration for schedules, rewards, missions, cosmetic availability, and audit history.
+
 ## Later work
 
 | Feature | Proposed scope |
 | --- | --- |
 | Knowledge expansion | Review more complete groups of quests, stickers, crafting recipes, drop tables, and ability relationships. Expand toward 500 questions where the evidence supports distinct prompts and complete answer sets. |
-| Daily Challenge | Add a rotating question set with its own rules. |
 | Operational hardening | Verify a deployed Supabase instance, exercise retries under multi-instance load, and add durable in-flight state where needed. |
 | Rarity calibration | Version the scoring model and evaluate measured guess frequency once enough eligible observations exist. |

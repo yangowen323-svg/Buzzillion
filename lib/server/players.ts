@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AchievementAward, CategoryStat, GuestMatch, Match, PlayerData, Preferences, Profile, Totals } from '../account/contracts';
 import type { summarizeMatch } from '../account/progression';
 import { exportRanked } from './ranked';
+import { cosmeticsExport } from './cosmetics';
 import { database } from './supabase';
 import type { MultiplayerResult, MultiplayerStats } from '../multiplayer/contracts';
 import type { EnhancedOverview } from '../enhanced/contracts';
@@ -94,10 +95,35 @@ async function exportEnhanced(id: string) {
   return { loadout, stats, achievements, usage, matches };
 }
 
+async function exportProgression(id: string) {
+  const db = database(true);
+  async function rows(table: string, columns: string, keys: string[], official = false) {
+    let query = db.from(table).select(columns).eq('user_id', id);
+    if (official) query = query.eq('kind', 'official');
+    for (const key of keys) query = query.order(key);
+    const records: object[] = [];
+    for (let from = 0;; from += 500) {
+      const page = checked<object[]>(await query.range(from, from + 499));
+      records.push(...page);
+      if (page.length < 500) return records;
+    }
+  }
+
+  const [seasons, rewards, missions, achievements, daily, cosmetics] = await Promise.all([
+    rows('season_progress', 'season_id,xp,level', ['season_id']),
+    rows('season_reward_grants', 'season_id,level,earned_at', ['season_id', 'level']),
+    rows('mission_progress', 'duration,starts_on,key,progress,seen_modes,completed_at', ['starts_on', 'duration', 'key']),
+    rows('seasonal_achievements', 'key,earned_at', ['key']),
+    rows('daily_challenge_attempts', 'id,day,started_at,completed_at,score,correct,rounds', ['day', 'id'], true),
+    cosmeticsExport(id),
+  ]);
+  return { seasons, rewards, missions, achievements, daily, cosmetics };
+}
+
 export async function exportPlayer(db: SupabaseClient, id: string) {
-  const [profile, preferences, overview, guest, multiplayer, ranked, enhanced] = await Promise.all([
+  const [profile, preferences, overview, guest, multiplayer, ranked, enhanced, progression] = await Promise.all([
     profileFor(db, id), preferencesFor(db, id), playerData(db, id, 'overview', 1), guestPage(db, id), multiplayerData(db,id), exportRanked(id),
-    exportEnhanced(id),
+    exportEnhanced(id), exportProgression(id),
   ]);
   const matches: Match[] = [];
   const pageSize = 500;
@@ -112,7 +138,7 @@ export async function exportPlayer(db: SupabaseClient, id: string) {
     roomMatches.push(...page);
     if(page.length<pageSize)break;
   }
-  return { profile, preferences, matches, ranked, enhanced, multiplayer:{stats:multiplayer.stats,matches:roomMatches}, totals: overview.totals, categories: overview.categories,
+  return { profile, preferences, matches, ranked, enhanced, progression, multiplayer:{stats:multiplayer.stats,matches:roomMatches}, totals: overview.totals, categories: overview.categories,
     achievements: overview.achievements, verifiedPlayDays: [...new Set(matches.filter(match => match.correct > 0)
       .map(match => new Date(match.completed_at).toISOString().slice(0, 10)))].sort(), importedGuestHistory: guestRows(checked(guest)) };
 }
@@ -120,10 +146,10 @@ export async function exportPlayer(db: SupabaseClient, id: string) {
 export type VerifiedMatch = ReturnType<typeof summarizeMatch> & { id: string; userId: string; completedAt: string; durationMs: number };
 
 export async function recordVerifiedMatch(match: VerifiedMatch) {
-  const result = await database(true).rpc('record_classic_rewards', {
+  const result = await database(true).rpc('p7_record_classic', {
     p_user: match.userId, p_id: match.id, p_score: match.score, p_correct: match.correct, p_incorrect: match.incorrect,
     p_difficulty: match.difficulty, p_categories: match.category, p_completed_at: match.completedAt,
-    p_duration_ms: match.durationMs, p_xp: match.xp,
+    p_duration_ms: match.durationMs, p_xp: match.xp, p_rare: match.rare, p_streak: match.bestStreak,
   });
   return checked<string[]>(result, 'Match persistence failed.');
 }

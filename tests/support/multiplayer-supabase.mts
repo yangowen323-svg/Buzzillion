@@ -16,6 +16,26 @@ for (const name of (await readdir('supabase/migrations')).sort()) {
 await db.exec("update public.queue_rules set target_players=2,max_players=2 where mode in ('casual','casual-enhanced'); update public.queue_rules set min_players=2,target_players=2,max_players=2 where mode='ranked'");
 const users = new Map<string, object>();
 const rpc = {
+  daily_challenge_clock: [],
+  daily_challenge_day_exists: ['p_day'],
+  daily_challenge_install: ['p_day', 'p_deck'],
+  daily_challenge_practice_exclusions: ['p_day'],
+  daily_challenge_overview: ['p_user', 'p_guest', 'p_day'],
+  daily_challenge_play: ['p_user', 'p_guest', 'p_day', 'p_action', 'p_attempt', 'p_round', 'p_answer', 'p_request', 'p_deck'],
+  season_overview: ['p_user'],
+  season_archive: ['p_user', 'p_page'],
+  season_admin: ['p_user', 'p_action', 'p_data'],
+  mission_overview: ['p_user'],
+  mission_admin: ['p_user', 'p_action', 'p_data'],
+  cos_enabled_state: [],
+  cos_equipped_state: ['p_user'],
+  cos_player_state: ['p_user'],
+  cos_player_presentation: ['p_user'],
+  cos_public_equipped: ['p_username'],
+  cos_equip: ['p_user', 'p_slot', 'p_cosmetic'],
+  cos_set_enabled: ['p_user', 'p_cosmetic', 'p_enabled'],
+  p7_record_classic: ['p_user', 'p_id', 'p_score', 'p_correct', 'p_incorrect', 'p_difficulty', 'p_categories',
+    'p_completed_at', 'p_duration_ms', 'p_xp', 'p_rare', 'p_streak'],
   enh_solo: ['p_actor','p_guest','p_code','p_request','p_loadout','p_deck'],
   enh_overview: ['p_user'],
   enh_save: ['p_user','p_loadout'],
@@ -69,6 +89,7 @@ const mock = createServer(async (req, res) => {
       };
       await db.query('insert into auth.users values ($1)', [id]);
       if (!guest) await db.query('insert into public.profiles(user_id,username) values($1,$2)',[id,input.email.split('@')[0]]);
+      if (input?.email === 'rank80808080@example.test') await db.query('insert into public.season_admins values ($1)', [id]);
       const token = jwt(id,guest);
       users.set(token, user);
       return respond(200, {
@@ -82,6 +103,12 @@ const mock = createServer(async (req, res) => {
     if (path === '/auth/v1/user') {
       const user = users.get(req.headers.authorization?.replace('Bearer ', '') ?? '');
       return user ? respond(200, user) : respond(401, { message: 'No fixture session' });
+    }
+    if (req.method === 'GET' && path === '/rest/v1/season_admins' && req.headers.authorization === 'Bearer ' + service) {
+      const filter = url.searchParams.get('user_id');
+      if (!filter?.startsWith('eq.')) return respond(400, { message: 'Fixture role lookup requires a user ID' });
+      const membership = await db.query('select user_id from public.season_admins where user_id = $1', [filter.slice(3)]);
+      return respond(200, membership.rows);
     }
     const entry = path.split('/').at(-1) ?? '';
     if (
@@ -119,6 +146,7 @@ const next = spawn(
       SUPABASE_URL: 'http://127.0.0.1:' + mockPort,
       SUPABASE_PUBLISHABLE_KEY: 'fixture-only-publishable',
       SUPABASE_SERVICE_ROLE_KEY: service,
+      DAILY_CHALLENGE_SEED: 'test-fixture-daily-selection-seed-2026',
     },
   },
 );

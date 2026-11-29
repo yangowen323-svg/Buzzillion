@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import Image from 'next/image';
 import Link from 'next/link';
 import { AccountMenu } from './account-menu';
+import { CosmeticReveal, cosmeticThemeStyle } from './cosmetic-art';
+import { useCosmeticPresentation } from './use-cosmetics';
 import { achievementCatalog } from '@/lib/account/progression';
 import type { SaveStatus } from '@/lib/account/completion';
 import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import {
-  ArrowDownRight, ArrowLeft, ArrowRight, BarChart3, BookOpen, CalendarDays, Check, ChevronRight, CircleHelp,
+  ArrowDownRight, ArrowLeft, ArrowRight, Award, BarChart3, BookOpen, CalendarDays, Check, ChevronRight, CircleHelp,
   Clock3, Gamepad2, History, Keyboard, Play, Settings2, SlidersHorizontal, Sparkles, Target, Trophy, UsersRound, Volume2, X, Zap,
 } from 'lucide-react';
 import { remainingSeconds, ROUND_COUNT, ROUND_MS, type GameCommand, type PublicGame } from '@/lib/game/engine';
@@ -22,7 +24,7 @@ type Action = GameCommand | { type: 'start'; filters?: QuestionFilters };
 const previews = [
   { title: 'Enhanced', description: 'Ten rounds with bee abilities, energy, and streak bonuses.', icon: Zap, color: 'gold' },
   { title: 'Multiplayer', description: 'Queue for Casual or Ranked, or invite friends to a private room.', icon: UsersRound, color: 'purple' },
-  { title: 'Daily Challenge', description: 'A fresh set of questions to come back to every day.', icon: CalendarDays, color: 'green' },
+  { title: 'Daily Challenge', description: 'Seven shared questions each UTC day. Play for a place on the daily leaderboard.', icon: CalendarDays, color: 'green' },
 ];
 
 function Mark() {
@@ -74,9 +76,10 @@ function Lobby({ onStart, onFilters, filterActive, busy, best }: { onStart: () =
           <button className="card-action" onClick={onStart} disabled={busy} aria-label="Start Classic from game modes">Play now <ArrowRight size={16} /></button>
         </article>
         {previews.map(({ title, description, icon: Icon, color }) => <article className="mode-card" key={title}>
-          <div className="mode-top"><span className={`mode-icon ${color}`}><Icon size={20} /></span><span className="badge">{title === 'Daily Challenge' ? 'COMING SOON' : 'LIVE'}</span></div>
+          <div className="mode-top"><span className={`mode-icon ${color}`}><Icon size={20} /></span></div>
           <h3>{title}</h3><p>{description}</p>
           {title === 'Enhanced' && <Link href="/enhanced" className="card-action">Play Enhanced <ArrowRight size={16}/></Link>}
+          {title === 'Daily Challenge' && <Link href="/daily" className="card-action">Play Daily Challenge <ArrowRight size={16}/></Link>}
           {title === 'Multiplayer' && <>
             <Link href="/matchmaking" className="card-action">Find a public match <ArrowRight size={16}/></Link>
             <Link href="/multiplayer" className="text-button">Private rooms</Link>
@@ -84,6 +87,12 @@ function Lobby({ onStart, onFilters, filterActive, busy, best }: { onStart: () =
         </article>)}
       </div>
     </section>
+    <nav className="progression-nav" aria-label="Player progression">
+      <Link href="/season" className="panel"><Award size={22}/><span><strong>Season and missions</strong>
+        <small>See your levels, missions, and free rewards.</small></span><ArrowRight size={17}/></Link>
+      <Link href="/cosmetics" className="panel"><Sparkles size={22}/><span><strong>Cosmetic collection</strong>
+        <small>Preview items and customize your profile.</small></span><ArrowRight size={17}/></Link>
+    </nav>
   </>;
 }
 
@@ -97,8 +106,9 @@ function breakdown(round: PublicGame['rounds'][number]) {
   </div>;
 }
 
-function Gameplay({ game, seconds, busy, missed, reducedMotion, command, start, leave }: {
+function Gameplay({ game, seconds, busy, missed, reducedMotion, reveal, command, start, leave }: {
   game: ClassicView; seconds: number; busy: boolean; missed: boolean; reducedMotion: boolean;
+  reveal?: string;
   command: (action: Action) => void; start: () => void; leave: () => void;
 }) {
   const [answer, setAnswer] = useState('');
@@ -162,6 +172,7 @@ function Gameplay({ game, seconds, busy, missed, reducedMotion, command, start, 
       <h1 tabIndex={-1} ref={heading}>{game.question.prompt}</h1>
       {round ? <>
         <div className="reveal-row">
+          <CosmeticReveal id={reveal} />
           <div><h2>{round.outcome === 'correct' ? 'Correct!' : round.outcome === 'timeout' ? 'Time’s up' : 'Question skipped'}</h2><p>{round.answer ?? 'Explore the accepted answers below.'}</p></div>
           <motion.strong initial={animate && { opacity: 0, scale: .75 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', duration: .42 }}>+{round.points} <small>pts</small></motion.strong>
         </div>
@@ -216,6 +227,7 @@ function playTone(audio: AudioContext | undefined, success: boolean) {
 }
 
 export function Buzzillion({ accountsEnabled }: { accountsEnabled: boolean }) {
+  const { equipped: equipment, reducedMotion: accountReducedMotion } = useCosmeticPresentation(accountsEnabled);
   const [screen, setScreen] = useState<Screen>('lobby');
   const [filters, setFilters] = useState<QuestionFilters>({});
   const [modal, setModal] = useState<Modal | null>(null);
@@ -323,9 +335,10 @@ export function Buzzillion({ accountsEnabled }: { accountsEnabled: boolean }) {
     setStorageError(!writeSave(next));
   };
   const best = save.history.length ? save.history.reduce((top, match) => Math.max(top, match.score), 0) : undefined;
+  const reducedMotion = save.settings.reducedMotion || accountReducedMotion;
 
-  return <MotionConfig reducedMotion={save.settings.reducedMotion ? 'always' : 'user'}>
-    <div className="site" data-reduced-motion={save.settings.reducedMotion}>
+  return <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
+    <div className="site" data-reduced-motion={reducedMotion} style={cosmeticThemeStyle(equipment.theme)}>
       <a href="#content" className="skip-link">Skip to content</a>
       <header className="site-header"><div className="site-width header-inner">
         <Brand onClick={() => go('lobby')} />
@@ -341,7 +354,8 @@ export function Buzzillion({ accountsEnabled }: { accountsEnabled: boolean }) {
         {error && <div className="error" role="alert">{error}{game?.phase === 'question' && seconds === 0 && <button className="text-button" onClick={() => void command({ type: 'timeout' })}>Retry timer</button>}</div>}
         {storageError && <p className="error" role="status">Your browser could not save progress or settings.</p>}
         {screen === 'lobby' && <Lobby onStart={start} onFilters={() => setModal('filters')} filterActive={!!(filters.category || filters.difficulty)} busy={busy} best={best} />}
-        {screen === 'game' && game && <Gameplay key={game.id} game={game} seconds={seconds} busy={busy} missed={missed} reducedMotion={save.settings.reducedMotion} command={command} start={start} leave={() => go('lobby')} />}
+        {screen === 'game' && game && <Gameplay key={game.id} game={game} seconds={seconds} busy={busy} missed={missed} reducedMotion={reducedMotion}
+          reveal={equipment.reveal} command={command} start={start} leave={() => go('lobby')} />}
         {screen === 'stats' && <Stats save={save} home={() => go('lobby')} />}
       </main>
       <footer className="site-footer"><div className="site-width footer-inner"><span><Mark /><strong>Buzzillion</strong><i /> Unofficial Bee Swarm Simulator fan game</span><button className="text-button" onClick={() => setModal('help')}><BookOpen size={15} /> How to play</button></div></footer>

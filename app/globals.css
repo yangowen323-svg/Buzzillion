@@ -409,3 +409,22 @@ h1[tabindex]:focus { outline: none; }
 .board-player:hover { color:#f5c542; }
 @media(max-width:680px) { .rank-collection { grid-template-columns:repeat(2,minmax(0,1fr)); } .competitive-card { min-height:0; } }
 @media(max-width:340px) { .board-player .player-avatar { display:none; } }
+
+.progression-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.progression-nav a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+.progression-nav a:hover { border-color: var(--accent); }
+.progression-nav svg { color: var(--accent); }
+.progression-nav span { display: grid; gap: 2px; }
+.progression-nav small { color: var(--muted); }
+@media (max-width: 560px) { .progression-nav { grid-template-columns: 1fr; } }

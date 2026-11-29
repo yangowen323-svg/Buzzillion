@@ -13,6 +13,7 @@ Buzzillion is an unofficial Bee Swarm Simulator trivia game. In Classic, answer 
 - **Guest and account play.** Keep guest progress in your browser. Optional Supabase accounts add verified match history, private-by-default profiles, XP, streaks, and 17 achievements.
 - **Private multiplayer.** Invite up to 12 players to synchronized Classic-style rooms with live standings and separate account statistics.
 - **Public matchmaking and rankings.** Queue for Casual or Ranked, play placement matches and opt into five global leaderboards.
+- **Seasonal progression.** Play Daily Challenges, complete rotating missions, and collect and equip free cosmetics. Classic, Enhanced, and seasonal progression together offer 36 achievements.
 - **Wiki tooling.** Import reviewed facts offline, refresh wiki revisions through the CLI, and generate versioned snapshots with provenance and rejection reports.
 
 **Stack** · Next.js and React, TypeScript, Tailwind CSS, Framer Motion, Lucide, Zod, Supabase Auth and PostgreSQL, Vitest, Playwright.
@@ -207,6 +208,62 @@ The deterministic balance test runs 500 ten-round Solo trials for each of the 20
 | Conversion | 3,659 |
 
 On local PostgreSQL 17.12, twelve concurrent retries created one Solo room. Concurrent retries for Focus and Conversion each produced one activation. Twelve concurrent final syncs across two rooms for one account settled two results and awarded one 30 XP daily reward.
+
+## Phase 7 · Seasons, Daily Challenge, and cosmetics
+
+**The First Bloom** is seeded as an unscheduled 60-day season with 50 free reward levels. An authorized administrator chooses its start and end. The Season page shows UTC deadlines, mission progress, earned and upcoming rewards, and recent unlocks. The archive keeps personal XP and Ranked performance plus leaderboard snapshots. Public standings respect profile visibility.
+
+### Seasonal XP and missions
+
+Level = `min(50, floor(season XP / 100))` for The First Bloom. Start at level zero and earn 30 XP for each of the first six qualifying matches per UTC day. Daily and weekly missions grant their configured XP once on completion during an active season. The first track unlocks a cosmetic automatically at every level. Ownership, lifetime XP, achievements, and historical results persist across seasons. Mission edits take effect at the next daily or weekly rotation.
+
+| Rule | Qualification |
+| --- | --- |
+| Verified completion | Registered player with a profile, a server-settled match, and at least half the rounds correct, rounded up, with a minimum of three. |
+| Private and unranked public rooms | At least three qualifying players who each have five eligible Classic matches. Each qualifying opponent group counts once per player per UTC date. Intentional departures and deserted rooms are excluded. |
+| Ranked | Completed, rated, unflagged settlement with at least two qualifying players. The underlying Ranked integrity rules still apply. |
+| Daily Challenge missions | Each completed official attempt counts for designated Daily Challenge missions. Other counters and match XP still require the minimum correct answers. |
+| Rare answers and abilities | A provisional rarity weight of 15 or lower counts as rare. Enhanced ability progress requires a scored effect, a correct answer using Haste's extra time, or a correct answer after Inspire reveals a hint. |
+
+Three daily missions rotate at midnight UTC and five weekly missions rotate on Monday at midnight UTC. The default pools include match counts, correct answers, category mastery, rare answers, streaks, cumulative score, distinct modes, official Daily Challenges, and effective Enhanced ability use. Default daily rewards range from 20 to 30 XP and weekly rewards range from 45 to 65 XP. Missed missions expire with their window. Earned rewards stay in the collection.
+
+### Daily Challenge
+
+Each UTC date has seven questions in a fixed order shared by all official players. The server uses a secret HMAC seed and the validated question bank to create a private deck and pins the result in PostgreSQL. Only the active question is sent. Each question allows one answer within 25 seconds and scores `101 − provisional weight` for a valid answer. At UTC rollover, unfinished attempts expire.
+
+A unique account/date constraint and transactional row locks enforce one official attempt and one score, including across reloads and concurrent requests. The Daily board shows up to 50 public profiles ordered by score and correct count. The account sees its own result, relative rank, and completion streak. Sharing includes the UTC date, score, and correct count. Guests can practice, and signed-in players unlock practice after finishing the official run. Practice draws from a separate pool, carries no reward or leaderboard eligibility, and its transient records expire.
+
+### Collection and administration
+
+The collection offers 50 original geometric cosmetics across seven collections and seven slots. Starter and Classic achievement items also have evergreen unlock paths. Equip items you own from the collection screen, which includes rarity labels, previews, and a clear option for each slot. Themes, frames, titles, and effects are decorative. Reveal art has a static reduced-motion presentation.
+
+For development or deployment:
+
+1. Apply the existing migrations plus `20261128000600_seasons.sql` through `20261128001000_phase7_progression.sql` with `supabase db push` before starting this app revision.
+2. Set `DAILY_CHALLENGE_SEED` to a stable server-only random value of at least 32 characters. Provide the existing Supabase settings and validated question snapshot. A pinned deck stays playable after a bank update.
+3. From a privileged database connection, insert the verified administrator's existing profile UUID into `public.season_admins(user_id)`. That account can use `/admin/season` to schedule a season, assign track rewards, edit future missions, enable or disable cosmetic presentation, preview XP and validate Daily generation. Administrative changes and reward transactions have separate logs.
+4. Keep the Ranked reset at 0% unless explicitly enabling it for a scheduled season. A nonzero percentage moves rating toward 1,000 at activation. It preserves peak and lifetime history. The season view, Ranked queue, or trusted settlement processes due transitions atomically.
+
+### Progression simulation
+
+The deterministic 60-day simulation ran the database XP and mission rules with a mix of qualifying modes, answer counts, categories, rarity, and effective abilities. It included one official Daily Challenge on alternate days. These are modeled activity patterns, with every simulated match qualifying.
+
+| Qualifying matches per day | Level 10 | Level 25 | Level 50 | XP by day 60 |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | Day 13 | Day 30 | Day 57 | 5,135 |
+| 3 | Day 6 | Day 14 | Day 27 | 11,290 |
+| 6 | Day 4 | Day 9 | Day 17 | 17,480 |
+
+### Verification and performance
+
+The native PostgreSQL 17.12 check used separate connections. Twenty-four concurrent starts and sixteen final-answer replays produced one official score. Twenty-four concurrent requests for twelve distinct gameplay events produced twelve receipts and kept base XP at its 180-point daily cap. The test also checked that every completed mission had one XP ledger entry.
+
+| Local RPC, 2,001 synthetic players | Warm p50 | Warm p95 |
+| --- | ---: | ---: |
+| Daily overview and leaderboard | 11.07 ms | 25.87 ms |
+| Season overview and leaderboard | 23.41 ms | 37.95 ms |
+
+Each measurement used 40 loopback samples while other local checks were running. Browser tests use production Next.js routes backed by PostgreSQL through PGlite and mocked Supabase Auth and transport. Hosted Auth, Realtime delivery, and production latency still need verification.
 
 ## Update the knowledge database
 

@@ -39,6 +39,9 @@ export function summarizeMatch(rounds: readonly RoundForStats[]) {
   const levels = new Set<string>();
   const correctLevels: Question['difficulty'][] = [];
   let score = 0;
+  let rare = 0;
+  let streak = 0;
+  let bestStreak = 0;
   for (const round of rounds) {
     const stats = category[round.question.category] ??= { correct: 0, total: 0 };
     stats.total++;
@@ -47,10 +50,15 @@ export function summarizeMatch(rounds: readonly RoundForStats[]) {
       stats.correct++;
       correctLevels.push(round.question.difficulty);
       score += round.points;
+      if (round.points >= 86) rare++;
+      bestStreak = Math.max(bestStreak, ++streak);
+    } else {
+      streak = 0;
     }
   }
   const correct = correctLevels.length;
-  return { score, correct, incorrect: ROUND_COUNT - correct, difficulty: levels.size === 1 ? [...levels][0] : 'Mixed', category, xp: calculateXp(correctLevels, score) };
+  return { score, correct, incorrect: ROUND_COUNT - correct, difficulty: levels.size === 1 ? [...levels][0] : 'Mixed',
+    category, xp: calculateXp(correctLevels, score), rare, bestStreak };
 }
 
 export const achievementCatalog = [
