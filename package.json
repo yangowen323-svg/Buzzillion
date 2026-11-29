@@ -18,7 +18,9 @@
     "wiki:generate": "node --import tsx scripts/wiki.ts generate",
     "wiki:validate": "node --import tsx scripts/wiki.ts validate",
     "wiki:stats": "node --import tsx scripts/wiki.ts stats",
-    "wiki:export": "node --import tsx scripts/wiki.ts export"
+    "wiki:export": "node --import tsx scripts/wiki.ts export",
+    "build:standalone": "node --import tsx scripts/build-standalone.ts",
+    "test:standalone": "playwright test -c standalone/playwright.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
@@ -40,6 +42,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "esbuild": "0.28.2",
     "eslint": "^9.0.0",
     "eslint-config-next": "^16.0.0",
     "tailwindcss": "^4.1.0",
