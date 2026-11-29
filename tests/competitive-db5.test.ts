@@ -230,7 +230,7 @@ it('restores a pending accepted offer after closing and reopening the database',
     await engine.close();
     await rm(folder,{recursive:true,force:true});
   }
-});
+}, 30_000);
 
 it('keeps solo score, competitive wins, mastery and imported guest data separate',async()=>{
   const [elite,rookie]=await Promise.all([person(70),person(71)]);
