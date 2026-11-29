@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add versioned question review, competitive deck selection, empirical rarity snapshots, contextual beta feedback, and admin review queues.
+- Add an optional play tutorial, shared accessibility refinements, fourteen verified achievements, and twenty-five unlockable cosmetics.
+- Add launch-blocking crawler controls, original social preview artwork, and expanded Enhanced loadout simulations.
+
 - Add invitation-only beta access, maintenance and feature gates, and private feedback.
 - Persist hosted Classic sessions in PostgreSQL and add distributed authorization and operational controls.
 - Add production security headers, manual deployment configuration, native migration and browser CI, and operator and policy documentation.

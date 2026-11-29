@@ -51,6 +51,13 @@
 - Verify migration upgrades, distributed request handling, production build boundaries, and recovery procedures.
 - Provision staging, verify real email and Realtime, and measure hosted capacity before opening invitations.
 
+## Phase 9 · Content and launch polish
+
+- Expand the question bank from attributed evidence and review revisions before publication.
+- Improve variety and versioning for competitive decks. Retain provisional rarity until scored Ranked evidence qualifies for an audited snapshot.
+- Expand earned rewards, add optional onboarding, and keep private beta surfaces out of search.
+- Reassess Enhanced ability usage during authorized hosted beta. Use the reproducible local models as a baseline.
+
 ## Later work
 
 | Feature | Proposed scope |

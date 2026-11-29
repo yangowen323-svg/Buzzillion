@@ -29,6 +29,7 @@ export type DailyAttempt = {
   correct: number;
   results: DailyRound[];
   prompt: { text: string; category: string; difficulty: string } | null;
+  feedbackContext?: string;
 };
 export type DailyStanding = { rank: number; username: string; score: number; correct: number };
 export type DailyOverview = {

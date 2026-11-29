@@ -1,13 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, CalendarDays, Clock3, Flame, Share2, Trophy } from 'lucide-react';
+import { ArrowRight, CalendarDays, Flame, Share2, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { dailyRoundSeconds, dailyRounds, dailyShareText, type DailyAttempt, type DailyCommand, type DailyOverview } from '@/lib/daily/contracts';
 import { accountRequest } from './account-client';
 import { AccountFrame } from './account-frame';
 import { cosmeticThemeStyle, CosmeticReveal } from './cosmetic-art';
 import { useCosmeticPresentation } from './use-cosmetics';
+import { RoundTimer } from './round-timer';
+import { FeedbackLink } from './feedback-link';
 import styles from './daily-challenge.module.css';
 
 const path = '/api/daily';
@@ -184,6 +186,7 @@ export function DailyChallenge({ offline }: { offline?: string }) {
             <section className="panel player-panel" aria-labelledby="daily-start">
               <h2 id="daily-start">Today’s challenge</h2>
               <p className="subheading">You get {dailyRoundSeconds} seconds and one answer per round. Correct answers earn more points when they’re rarer.</p>
+              <Link className="text-button support-link" href="/help?topic=daily">How Daily Challenge works <ArrowRight size={15} aria-hidden="true" /></Link>
               <div className={styles.actions}>
                 {overview.profile ? <button className="primary" type="button" disabled={busy || loading || dayExpired} onClick={() => { void start('official'); }}>
                   Start official challenge <ArrowRight size={16} aria-hidden="true" />
@@ -208,7 +211,7 @@ export function DailyChallenge({ offline }: { offline?: string }) {
               {attempt.phase === 'question' && attempt.prompt ? <>
                 <div className={styles.questionMeta}>
                   <span>{attempt.prompt.category} · {attempt.prompt.difficulty}</span>
-                  <span className={'clock' + (seconds <= 5 ? ' urgent' : '')} role="timer" aria-live="off" aria-label={seconds + ' seconds remaining'}><Clock3 size={14} aria-hidden="true"/>{seconds}s</span>
+                  <RoundTimer seconds={seconds} />
                 </div>
                 <h2 id="daily-round" ref={heading} tabIndex={-1} className={styles.question}>{attempt.prompt.text}</h2>
                 <form className="answer-form" onSubmit={event => {
@@ -217,7 +220,7 @@ export function DailyChallenge({ offline }: { offline?: string }) {
                 }}>
                   <label htmlFor="daily-answer">Your answer</label>
                   <div className={'answer-controls ' + styles.answerControls}>
-                    <input id="daily-answer" maxLength={96} autoComplete="off" spellCheck={false} value={answer} onChange={event => setAnswer(event.target.value)} disabled={busy || !seconds}/>
+                    <input id="daily-answer" maxLength={96} autoComplete="off" spellCheck={false} enterKeyHint="go" value={answer} onChange={event => setAnswer(event.target.value)} disabled={busy || !seconds}/>
                     <button className="primary" type="submit" disabled={busy || !seconds || !answer.trim()}>Submit answer</button>
                   </div>
                 </form>
@@ -228,9 +231,11 @@ export function DailyChallenge({ offline }: { offline?: string }) {
                 <CosmeticReveal id={equipment.reveal} />
                 <h2 id="daily-round" ref={heading} tabIndex={-1} className={styles.question}>{outcomeText[attempt.results.at(-1)?.outcome ?? 'skipped']}</h2>
                 <p className="subheading">{attempt.results.at(-1)?.points ?? 0} points this round</p>
+                {attempt.results.at(-1)?.outcome === 'incorrect' && <p className="subheading">That answer wasn’t accepted. Daily rounds allow one guess.</p>}
                 <button className="primary next" type="button" disabled={busy || dayExpired} onClick={() => {
                   void play({ action: 'next', attemptId: attempt.id, round: attempt.round });
                 }}>Next round <ArrowRight size={16} aria-hidden="true"/></button>
+                {attempt.feedbackContext && <div className="competitive-actions account-spaced"><FeedbackLink context={attempt.feedbackContext} /></div>}
               </>}
             </section>}
           {attempt?.phase === 'complete' &&

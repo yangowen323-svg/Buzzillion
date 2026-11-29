@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { PrivateMultiplayer } from '@/components/private-multiplayer';
 import { config } from '@/lib/server/supabase';
 
+export const metadata = { title: 'Multiplayer match | Buzzillion' };
+
 export const dynamic = 'force-dynamic';
 
 export default async function Page({params}: {params:Promise<{roomId:string}>}) {

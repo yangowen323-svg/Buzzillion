@@ -6,7 +6,7 @@ const state = vi.hoisted(() => {
   return {
     values, user, current: vi.fn(), login: vi.fn(), signup: vi.fn(), verify: vi.fn(), sendReset: vi.fn(),
     update: vi.fn(), logout: vi.fn(), oauth: vi.fn(), database: vi.fn(), profile: vi.fn(), rpc: vi.fn(),
-    record: vi.fn(), fresh: vi.fn(), isFresh: vi.fn(), clear: vi.fn(), enabled: true,
+    record: vi.fn(), playerData: vi.fn(), extended: vi.fn(), fresh: vi.fn(), isFresh: vi.fn(), clear: vi.fn(), enabled: true,
   };
 });
 vi.mock('server-only', () => ({}));
@@ -24,13 +24,15 @@ vi.mock('../lib/server/supabase', () => ({
   } })),
   currentUser: state.current, database: state.database, markFresh: state.fresh, isFresh: state.isFresh, clearSession: state.clear,
 }));
-vi.mock('../lib/server/players', () => ({ profileFor: state.profile, recordVerifiedMatch: state.record }));
+vi.mock('../lib/server/players', () => ({
+  profileFor: state.profile, recordVerifiedMatch: state.record,
+  playerData: state.playerData, extendedAchievements: state.extended,
+}));
 
 import { POST as auth } from '../app/api/account/auth/route';
 import { GET as callback, POST as confirmLink } from '../app/auth/callback/route';
 import { GET as data, POST as settings } from '../app/api/account/data/route';
 import { POST as classic } from '../app/api/classic/route';
-import bank from '../data/wiki/questions.v1.json';
 import { startGame, type Game } from '../lib/game/engine';
 import type { Question } from '../lib/game/schema';
 
@@ -51,6 +53,22 @@ beforeEach(() => {
   state.sendReset.mockResolvedValue({ error:null });
   state.rpc.mockResolvedValue({ data:true,error:null });
   state.database.mockReturnValue({ rpc:state.rpc });
+});
+
+it('returns extended achievement progress only for the signed-in profile', async () => {
+  const request = new Request(origin + '/api/account/data?part=achievements&userId=other');
+  expect((await data(request)).status).toBe(401);
+  expect(state.extended).not.toHaveBeenCalled();
+  state.current.mockResolvedValue(state.user);
+  state.playerData.mockResolvedValue({ achievements: [] });
+  state.extended.mockResolvedValue({ enhanced: {}, career: [{ key: 'p9-rare-flight', progress: 2, target: 3 }] });
+  const response = await data(request);
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+  expect(await response.json()).toEqual({
+    achievements: [],
+    extendedAchievements: { enhanced: {}, career: [{ key: 'p9-rare-flight', progress: 2, target: 3 }] },
+  });
+  expect(state.extended).toHaveBeenCalledExactlyOnceWith(state.user.id);
 });
 
 it('validates signup, signs in confirmed identities and resists cross-origin auth', async () => {
@@ -150,6 +168,8 @@ it('binds result ownership at match start and commits only one verified summary 
   let save: Promise<unknown> | undefined;
   const rpc = vi.fn((name: string, args: Record<string, unknown>) => {
     if (name === 'ops_gate') return { data: true, error: null };
+    if (name === 'question_play_policy') return { data: {}, error: null };
+    if (name === 'classic_recent_question_ids') return { data: [], error: null };
     const now = Date.now();
     if (name === 'classic_session_start') {
       const questions = args.p_questions as Question[];
@@ -174,7 +194,7 @@ it('binds result ownership at match start and commits only one verified summary 
   state.database.mockReturnValue({ rpc });
   let game = await (await classicPost({type:'start'})).json();
   for (let n = 0; n < 7; n++) {
-    const question = bank.questions.find(q => q.id === game.question.id)!;
+    const question = active!.questions.find(q => q.id === game.question.id)!;
     game = await (await classicPost({type:'submit',id:game.id,revision:game.revision,answer:question.answers[0].label})).json();
     if (n < 6) game = await (await classicPost({type:'next',id:game.id,revision:game.revision})).json();
   }

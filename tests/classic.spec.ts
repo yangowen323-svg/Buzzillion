@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import bank from '../data/wiki/questions.v1.json';
+import { releasedQuestions } from './support/released-questions';
 
 test('lobby, settings, full match and local progression', async ({ page }, info) => {
   const browserErrors: string[] = [];
@@ -40,7 +40,7 @@ test('lobby, settings, full match and local progression', async ({ page }, info)
   expect(payload.rounds).toEqual([]);
   expect(payload.question).toMatchObject({ category: 'Bees', difficulty: 'Advanced' });
   expect(payload.question).not.toHaveProperty('provenance');
-  const first = bank.questions.find(question => question.id === payload.question.id);
+  const first = (await releasedQuestions).find(question => question.id === payload.question.id);
   expect(first).toBeDefined();
 
   await page.getByRole('button', { name: 'Leave match' }).click();
@@ -53,7 +53,7 @@ test('lobby, settings, full match and local progression', async ({ page }, info)
   await answer.fill((accepted.aliases[0] ?? accepted.label).toUpperCase());
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByRole('heading', { name: 'Correct!' })).toBeVisible();
-  await expect(page.getByText('Provisional points')).toBeVisible();
+  await expect(page.getByText('Rarity points', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Next question' }).click();
 
   const prompts = new Set([payload.question.prompt]);

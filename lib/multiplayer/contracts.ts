@@ -92,6 +92,7 @@ export type RoomView = {
   members: RoomMember[];
   results: RoundResult[];
   xp: number;
+  feedbackContext?: string;
 };
 export type RoomResponse = {
   view: RoomView;

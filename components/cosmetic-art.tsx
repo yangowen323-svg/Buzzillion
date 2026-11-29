@@ -9,7 +9,21 @@ function palette(item: Cosmetic): CSSProperties {
   return { '--cos-color': color, '--cos-shade': shade } as CSSProperties;
 }
 
-function Motif({ collection }: { collection: CosmeticCollection }) {
+const highlightMotifs: Record<string, string> = {
+  'stillwater-splash': 'M16 3c0 6-7 10-7 16a7 7 0 0 0 14 0c0-6-7-10-7-16Zm-2 19 2 1 2-1M4 17l3 2m21-2-3 2M5 27h5m12 0h5',
+  'trail-map-compass': 'M16 3v5m0 16v5M3 16h5m16 0h5M16 8l4 4 4 4-4 4-4 4-4-4-4-4 4-4 4-4Zm3 4-1 6-6 2 2-6 5-2Z',
+  'twilight-observatory-transit': 'M5 22c1-7 11-13 20-12M7 25l20-17m-11 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm10 9v4m-2-2h4',
+  'twilight-observatory-zenith': 'm16 4 3 9 9 3-9 3-3 9-3-9-9-3 9-3 3-9Zm-7 5 2 2m10 10 2 2m0-14-2 2m-10 10-2 2',
+};
+
+const collectionBannerPaths: Partial<Record<CosmeticCollection, string>> = {
+  stillwater: 'M0 61c60-67 119 56 205 0m110 0c85-67 145 56 205 0M0 73c60-67 119 56 205 0m110 0c85-67 145 56 205 0M0 85c60-67 119 56 205 0m110 0c85-67 145 56 205 0',
+  'trail-map': 'M0 108 77 19l31 13 23-19 71 74M0 91 77 4l31 13 23-19 71 74M520 101l-58-78-31 26-28-32-78 77m195-8L462 8l-31 26-28-32-78 77',
+  'twilight-observatory': 'M12 81c86-65 145-74 205-44m86 36c60 30 119 21 205-44M12 97c86-65 145-74 205-44m86 36c60 30 119 21 205-44M73 18v12m-6-6h12m371 58v10m-5-5h10',
+};
+
+function Motif({ collection, id }: { collection: CosmeticCollection; id?: string }) {
+  if (id && highlightMotifs[id]) return <path d={highlightMotifs[id]} />;
   switch (collection) {
     case 'first-bloom':
       return <><path d="M16 27V15m0 4c-11 2-12-9-8-11 4-1 7 5 8 9 1-4 4-10 8-9 4 2 3 13-8 11Z" />
@@ -27,13 +41,21 @@ function Motif({ collection }: { collection: CosmeticCollection }) {
       return <><path d="M17 4 7 17h9l-1 11 10-15h-9l1-9Z" /><path d="M6 8 4 11m24 10-2 3" /></>;
     case 'royal-keeper':
       return <><path d="m6 11 5 4 5-9 5 9 5-4-3 12H9L6 11Zm4 16h12" /><path d="M16 15v4" /></>;
+    case 'stillwater':
+      return <><path d="M4 13c4-4 8-4 12 0s8 4 12 0M4 19c4-4 8-4 12 0s8 4 12 0M9 25c3-2 5-2 7 0s4 2 7 0" />
+        <path d="M13 5h6m-3-2v4" /></>;
+    case 'trail-map':
+      return <><path d="m3 23 9-14 6 8 4-5 7 11H3Zm7 1 5-5-2-3m7 7 3-5m-9-14h5" />
+        <path d="M4 28h24" /></>;
+    case 'twilight-observatory':
+      return <><circle cx="16" cy="16" r="8" /><path d="M6 10c-4 2-1 8 5 12s13 5 15 2-2-8-8-12-9-6-12-2Zm16-5v4m-2-2h4" /></>;
   }
 }
 
-function Crest({ collection, className }: { collection: CosmeticCollection; className?: string }) {
+function Crest({ collection, className, id }: { collection: CosmeticCollection; className?: string; id?: string }) {
   return <svg className={className} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.6"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <Motif collection={collection}/>
+    <Motif collection={collection} id={id}/>
   </svg>;
 }
 
@@ -52,7 +74,7 @@ function Bee({ item }: { item: Cosmetic }) {
     <circle cx="40" cy="49" r="2.2" fill="var(--cos-color)"/><circle cx="56" cy="49" r="2.2" fill="var(--cos-color)"/>
     <path d="M43 65q5 4 10 0" stroke="var(--cos-shade)" strokeWidth="2" strokeLinecap="round" />
     <g transform="translate(5 5) scale(.54)" stroke="var(--cos-color)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <Motif collection={item.collection}/>
+      <Motif collection={item.collection} id={item.id}/>
     </g>
     <path d="M77 72v10m-5-5h10" stroke="var(--cos-color)" strokeOpacity=".72" strokeLinecap="round"/>
   </svg>;
@@ -83,16 +105,19 @@ export function CosmeticAvatar({ avatarId, frameId, size = 78, children }: {
 export function CosmeticBanner({ id }: { id?: string }) {
   const item = cosmeticById(id, 'banner');
   if (!item) return null;
+  const artwork = collectionBannerPaths[item.collection];
   return <span className={styles.banner} style={palette(item)} aria-hidden="true">
     <svg viewBox="0 0 520 110" preserveAspectRatio="xMidYMid slice" fill="none">
       <g stroke="currentColor" strokeWidth="1.25">
-        <path d="M0 96 145 14h67l-23 13h-42L0 111m0-45 92-53h29L0 82M520 14 375 96h-67l23-13h42L520-1m0 45-92 53h-29l121-69" opacity=".40"/>
-        <path d="m15 55 28 16v32l-28 16-28-16V71l28-16Zm60-21 35 20v40l-35 20-35-20V54l35-20Zm430 21-28-16V7l28-16 28 16v32l-28 16Zm-60 21-35-20V16l35-20 35 20v40l-35 20Z" opacity=".30"/>
+        {artwork ? <path d={artwork} opacity=".42"/> : <>
+          <path d="M0 96 145 14h67l-23 13h-42L0 111m0-45 92-53h29L0 82M520 14 375 96h-67l23-13h42L520-1m0 45-92 53h-29l121-69" opacity=".40"/>
+          <path d="m15 55 28 16v32l-28 16-28-16V71l28-16Zm60-21 35 20v40l-35 20-35-20V54l35-20Zm430 21-28-16V7l28-16 28 16v32l-28 16Zm-60 21-35-20V16l35-20 35 20v40l-35 20Z" opacity=".30"/>
+        </>}
         <path d="m260 11 38 22v44l-38 22-38-22V33l38-22Z" fill="currentColor" fillOpacity=".08" opacity=".82"/>
         <path d="m260 18 32 18v38l-32 18-32-18V36l32-18Z" opacity=".35"/>
         <path d="M168 55h49m86 0h49m-168-5 5 5-5 5-5-5 5-5Zm152 0 5 5-5 5-5-5 5-5Z"/>
         <g transform="translate(237 32) scale(1.43)" strokeLinecap="round" strokeLinejoin="round">
-          <Motif collection={item.collection}/>
+          <Motif collection={item.collection} id={item.id}/>
         </g>
       </g>
     </svg>
@@ -103,7 +128,7 @@ export function CosmeticTitle({ id }: { id?: string }) {
   const item = cosmeticById(id, 'title');
   if (!item) return null;
   return <span className={styles.title} style={palette(item)}>
-    <Crest collection={id === 'first-bloom-crown' ? 'royal-keeper' : item.collection}/>{item.name}
+    <Crest collection={id === 'first-bloom-crown' ? 'royal-keeper' : item.collection} id={item.id}/>{item.name}
   </span>;
 }
 
@@ -111,21 +136,27 @@ export function cosmeticThemeStyle(id?: string): CSSProperties | undefined {
   const item = cosmeticById(id, 'theme');
   if (!item) return undefined;
   const { color, shade } = collectionDetails[item.collection];
+  const patterns: Partial<Record<CosmeticCollection, string>> = {
+    stillwater: `repeating-radial-gradient(ellipse at 96% 84%, transparent 0 30px, ${color}19 31px, transparent 32px 64px)`,
+    'trail-map': `repeating-linear-gradient(155deg, transparent 0 28px, ${color}19 29px, transparent 30px 79px)`,
+    'twilight-observatory': `repeating-radial-gradient(circle at 94% 7%, transparent 0 44px, ${color}14 45px, transparent 46px 89px)`,
+  };
+  const texture = patterns[item.collection] ?? `repeating-linear-gradient(132deg, transparent 0 24px, ${color}12 25px, transparent 26px 64px)`;
   return {
-    backgroundImage: `radial-gradient(ellipse at 95% 5%, ${color}27, transparent 54%), repeating-linear-gradient(132deg, transparent 0 24px, ${color}12 25px, transparent 26px 64px), linear-gradient(146deg, ${shade} 0%, #101015 86%)`,
+    backgroundImage: `radial-gradient(ellipse at 95% 5%, ${color}27, transparent 54%), ${texture}, linear-gradient(146deg, ${shade} 0%, #101015 86%)`,
   };
 }
 
 export function CosmeticReveal({ id, preview = false }: { id?: string; preview?: boolean }) {
   const item = cosmeticById(id, 'reveal');
   if (!item) return null;
-  return <span className={styles.reveal} data-preview={preview} style={palette(item)} aria-hidden="true">
+  return <span className={styles.reveal} data-preview={preview} data-collection={item.collection} style={palette(item)} aria-hidden="true">
     <svg viewBox="0 0 96 72" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
       <path d="M48 7v6m0 46v6M13 36h10m50 0h10M20 12l10 8m46-8-10 8M20 60l10-8m46 8-10-8" opacity=".68"/>
       <path d="m12 19 4 4-4 4-4-4 4-4Zm72 27 4 4-4 4-4-4 4-4Z" fill="currentColor" stroke="none"/>
       <path d="M48 15 66 25.5v21L48 57 30 46.5v-21Z" fill="currentColor" fillOpacity=".17"/>
       <g transform="translate(34 22) scale(.88)" strokeLinejoin="round">
-        <Motif collection={item.collection}/>
+        <Motif collection={item.collection} id={item.id}/>
       </g>
     </svg>
   </span>;

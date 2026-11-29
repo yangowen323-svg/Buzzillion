@@ -65,7 +65,8 @@ export function EnhancedHome({enabled}:{enabled:boolean}) {
     <p className="eyebrow"><Zap size={16}/> ENHANCED</p>
     <div className="competitive-heading">
       <div><h1>Make every answer count</h1><p className="subheading">Ten rounds of rarity trivia with abilities, energy, and streak bonuses.</p></div>
-      <a href="#enhanced-progress" className="secondary">Enhanced progress <ArrowRight size={16}/></a>
+      <div className="competitive-actions"><Link href="/help?topic=enhanced" className="text-button support-link">Ability guide</Link>
+        <a href="#enhanced-progress" className="secondary">Enhanced progress <ArrowRight size={16}/></a></div>
     </div>
     {error && <p className="error account-spaced" role="alert">{error}</p>}
     {notice && <p className="account-notice account-spaced" role="status">{notice}</p>}

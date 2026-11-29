@@ -1,6 +1,6 @@
 # Buzzillion
 
-Buzzillion is an unofficial Bee Swarm Simulator trivia game. In Classic, answer seven questions with 25 seconds per round, retry guesses before the timer expires, and earn points from provisional rarity weights.
+Buzzillion is an unofficial Bee Swarm Simulator trivia game. In Classic, answer seven questions with 25 seconds per round, retry guesses before the timer expires, and earn points based on answer rarity.
 
 ![Buzzillion Classic lobby in dark and gold](docs/images/classic-desktop.webp)
 
@@ -9,11 +9,11 @@ Buzzillion is an unofficial Bee Swarm Simulator trivia game. In Classic, answer 
 ## Features
 
 - **Classic trivia.** Submit an answer or alias, see scoring breakdowns, and filter by category or difficulty.
-- **Offline question bank.** Play from 128 reviewed questions across ten categories and five difficulty levels. Classic also ships a fallback seed bank.
-- **Guest and account play.** Keep guest progress in your browser. Optional Supabase accounts add verified match history, private-by-default profiles, XP, streaks, and 17 achievements.
+- **Offline question bank.** Play from 500 reviewed questions across ten categories and five difficulty levels. Classic also ships a fallback seed bank.
+- **Guest and account play.** Keep guest progress in your browser. Optional Supabase accounts add verified match history, private-by-default profiles, XP, and streaks.
 - **Private multiplayer.** Invite up to 12 players to synchronized Classic-style rooms with live standings and separate account statistics.
 - **Public matchmaking and rankings.** Queue for Casual or Ranked, play placement matches and opt into five global leaderboards.
-- **Seasonal progression.** Play Daily Challenges, complete rotating missions, and collect and equip free cosmetics. Classic, Enhanced, and seasonal progression together offer 36 achievements.
+- **Seasonal progression.** Play Daily Challenges, complete rotating missions, and collect and equip 75 free cosmetics. Verified Classic, Enhanced, and account career progression offer 50 achievements.
 - **Wiki tooling.** Import reviewed facts offline, refresh wiki revisions through the CLI, and generate versioned snapshots with provenance and rejection reports.
 
 **Stack** · Next.js and React, TypeScript, Tailwind CSS, Framer Motion, Lucide, Zod, Supabase Auth and PostgreSQL, Vitest, Playwright.
@@ -33,7 +33,7 @@ Open [http://localhost:3000](http://localhost:3000). Use `npm run build` and `np
 
 The **Filters** control next to Play Classic lets you prefer a category and difficulty. Classic uses exact matches first, then favors the selected category, then the selected difficulty, then fills from the rest of the bank. Within each tier it favors categories and difficulty levels seen less often in the current match. If a filtered pool has seven or more questions, all seven come from that pool. A question appears at most once per match.
 
-Rarity weights for generated questions come from a stable ordering of answer IDs. They are provisional placeholders without player guess data. Old scores remain in local history.
+Generated questions have provisional weights. Hosted games can freeze a published rarity snapshot after enough verified Ranked submissions qualify. Old scores retain their original scoring inputs.
 
 ## Phase 3 · Accounts and progression
 
@@ -339,7 +339,7 @@ Measurements are a local Node.js 24 run. Warm latency is based on 40 sequential 
 
 ## Runtime limits
 
-Buzzillion uses one process for active matches and stores progression on the current browser. A match cannot resume after refresh. Restarting the server or leaving a session idle for 30 minutes expires it. See [ARCHITECTURE.md](ARCHITECTURE.md) and [ROADMAP.md](ROADMAP.md).
+Configured deployments persist active matches and verified progression in PostgreSQL. The offline guest fallback stores preferences and history in the browser and keeps active Classic sessions in a bounded server process. An offline session expires after a process restart or 30 minutes of inactivity. See [ARCHITECTURE.md](ARCHITECTURE.md) and [ROADMAP.md](ROADMAP.md).
 
 ## Phase 8 · Private beta readiness
 
@@ -350,3 +350,13 @@ Phase 8 prepares a manually deployed, invitation-only Vercel preview backed by a
 - [Private beta and hosted test plan](BETA_TESTING.md)
 - [Incident response and recovery](INCIDENT_RESPONSE.md)
 - [Policy and attribution review](docs/legal-review.md)
+
+## Phase 9 · Content and launch polish
+
+Start a guest Classic game from the homepage when access is allowed. The optional [play tutorial](app/help/page.tsx) covers Classic, rarity, Enhanced abilities, multiplayer, Ranked, and Daily and season rewards.
+
+Verified play can earn 50 achievements and 75 cosmetics. The original First Bloom rewards remain in an unscheduled season with 50 levels. The private deployment defaults block crawler indexing.
+
+The competitive question engine filters published revisions and reduces recent repeats. Empirical rarity falls back to provisional weights when verified Ranked evidence is insufficient. Match starts freeze the applicable scores. See [empirical rarity](docs/empirical-rarity.md) and [the Enhanced balance simulation](docs/enhanced-balance.md).
+
+See the [question bank audit](docs/question-expansion.md) for release counts, source coverage, candidate rejections, and the review workflow.

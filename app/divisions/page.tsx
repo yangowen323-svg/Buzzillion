@@ -4,6 +4,8 @@ import { AccountFrame } from '@/components/account-frame';
 import { RankEmblem } from '@/components/rank-emblem';
 import { divisions } from '@/lib/competitive/contracts';
 
+export const metadata = { title: 'Rank divisions | Buzzillion' };
+
 const number = new Intl.NumberFormat('en-US');
 export default function Page() {
   return <AccountFrame>

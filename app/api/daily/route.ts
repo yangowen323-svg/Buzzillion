@@ -1,17 +1,22 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
-import { dailyCommand } from '@/lib/daily/contracts';
+import { dailyCommand, type DailyAttempt } from '@/lib/daily/contracts';
 import { normalizeAnswer } from '@/lib/game/schema';
 import { dailyEnabled, dailyOffline, dailyOverview, dailyPracticeDeck, dailyRpc, DailyQuestionsUnavailable, DailyRollover, installDaily, type DailyPacket } from '@/lib/server/daily';
 import { appOrigin, json, limit, problem, readJson, requestIp, sameOrigin } from '@/lib/server/http';
 import { config, currentUser, database } from '@/lib/server/supabase';
+import { attachFeedbackContext } from '@/lib/server/feedback-context';
 
 export const runtime = 'nodejs';
 
 const guestCookie = 'buzz-daily';
 const guestId = z.uuid();
 const rollover = () => problem('A new UTC challenge is available. Refresh to play today’s challenge.', 409);
+
+function reportableAttempt(request: Request, attempt: DailyAttempt) {
+  return attachFeedbackContext(request, attempt, { area: 'daily', matchId: attempt.id, round: attempt.round });
+}
 
 async function identity(request: Request, createGuest: boolean) {
   const [session, jar] = await Promise.all([currentUser(request), cookies()]);
@@ -33,7 +38,9 @@ export async function GET(request: Request) {
   if (!limit('daily:read', 1500, 60_000)) return problem('Try again shortly.', 429);
   try {
     const { user, guest } = await identity(request, true);
-    return json(await dailyOverview(database(true), user, guest));
+    const overview = await dailyOverview(database(true), user, guest);
+    return json({ ...overview, official: overview.official && reportableAttempt(request, overview.official),
+      practice: overview.practice && reportableAttempt(request, overview.practice) });
   } catch (error) {
     if (error instanceof DailyRollover) return rollover();
     if (error instanceof DailyQuestionsUnavailable) return problem(error.message, 503);
@@ -73,7 +80,7 @@ export async function POST(request: Request) {
       p_request: entry ? cmd.requestId : null,
       p_deck: cmd.action === 'practice' ? await dailyPracticeDeck(db, cmd.day) : null,
     });
-    if ('attempt' in packet) return json(packet);
+    if ('attempt' in packet) return json({ attempt: reportableAttempt(request, packet.attempt) });
     if (packet.error === 'rollover') return rollover();
     if (packet.error === 'sign_in') return problem('Sign in with a verified account to play the official challenge.', 401);
     if (packet.error === 'profile') return problem('Create a player profile to play the official challenge.', 409);

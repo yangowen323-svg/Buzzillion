@@ -1,6 +1,7 @@
 import 'server-only';
 import { dailyRounds, type DailyAttempt, type DailyOverview } from '../daily/contracts';
 import { generateDailyDeck, generateDailyPractice } from './daily-questions';
+import { loadSelectionQuestions } from './question-selection';
 import { config, database } from './supabase';
 import { loadBank } from './wiki-bank';
 
@@ -35,9 +36,10 @@ export async function installDaily(db: Service, intendedDay?: string) {
   if (!await dailyRpc<boolean>(db, 'daily_challenge_day_exists', { p_day: day })) {
     const seed = challengeSeed();
     if (!seed) throw new Error('Daily Challenge seed is unavailable.');
-    const bank = await loadBank();
-    if (bank.source !== 'wiki' || bank.questions.length < dailyRounds * 2) throw new DailyQuestionsUnavailable(bankOffline);
-    const deck = generateDailyDeck(bank.questions, day, seed);
+    const questions = await loadSelectionQuestions(db, 'daily');
+    if (questions.length < dailyRounds * 2) throw new DailyQuestionsUnavailable(bankOffline);
+    const recent = await dailyRpc<string[]>(db, 'daily_recent_question_ids', { p_day: day });
+    const deck = generateDailyDeck(questions, day, seed, recent);
     if (!await dailyRpc<boolean>(db, 'daily_challenge_install', { p_day: day, p_deck: deck })) throw new DailyRollover();
   }
   return day;
@@ -60,11 +62,11 @@ export async function dailyOverview(db: Service, user: string | null, guest: str
 }
 
 export async function dailyPracticeDeck(db: Service, day: string) {
-  const [exclusions, bank] = await Promise.all([
+  const [exclusions, questions] = await Promise.all([
     dailyRpc<string[]>(db, 'daily_challenge_practice_exclusions', { p_day: day }),
-    loadBank(),
+    loadSelectionQuestions(db, 'practice'),
   ]);
-  const deck = generateDailyPractice(bank.questions, exclusions);
+  const deck = generateDailyPractice(questions, exclusions);
   if (!deck) throw new DailyQuestionsUnavailable('Practice needs seven available questions outside today’s official deck.');
   return deck;
 }
@@ -85,10 +87,12 @@ export async function validateDailyChallenge(): Promise<DailyValidation> {
       return { status: new Set(ids).size === dailyRounds ? 'valid' : 'unavailable', source: 'wiki', rounds: ids.length, stored };
     }
     const bank = await loadBank();
-    if (bank.source !== 'wiki' || bank.questions.length < dailyRounds * 2) {
+    const questions = await loadSelectionQuestions(db, 'daily', bank);
+    if (questions.length < dailyRounds * 2) {
       return { status: 'unavailable', source: bank.source, rounds: 0, stored };
     }
-    const deck = generateDailyDeck(bank.questions, day, seed);
+    const recent = await dailyRpc<string[]>(db, 'daily_recent_question_ids', { p_day: day });
+    const deck = generateDailyDeck(questions, day, seed, recent);
     return { status: 'valid', source: bank.source, rounds: deck.length, stored };
   } catch {
     return { status: 'unavailable', source: null, rounds: 0, stored: false };

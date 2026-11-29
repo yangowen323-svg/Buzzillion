@@ -5,6 +5,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { AccountMenu } from './account-menu';
 import { LegalLinks } from './legal-links';
+import { RoundTimer } from './round-timer';
+import { FeedbackLink } from './feedback-link';
 import { CosmeticReveal, cosmeticThemeStyle } from './cosmetic-art';
 import { useCosmeticPresentation } from './use-cosmetics';
 import { achievementCatalog } from '@/lib/account/progression';
@@ -43,8 +45,9 @@ function Dialog({ title, close, children }: { title: string; close: () => void; 
     node?.showModal();
     return () => node?.close();
   }, []);
-  return <dialog ref={dialog} className="dialog" aria-labelledby="modal-title" onCancel={event => { event.preventDefault(); close(); }}>
-    <div className="dialog-head"><h2 id="modal-title">{title}</h2><button type="button" className="icon-button" aria-label="Close dialog" onClick={close}><X size={19} /></button></div>
+  function dismiss() { dialog.current?.close(); close(); }
+  return <dialog ref={dialog} className="dialog" aria-labelledby="modal-title" onCancel={event => { event.preventDefault(); dismiss(); }}>
+    <div className="dialog-head"><h2 id="modal-title">{title}</h2><button type="button" className="icon-button" aria-label="Close dialog" onClick={dismiss}><X size={19} aria-hidden="true" /></button></div>
     {children}
   </dialog>;
 }
@@ -70,9 +73,9 @@ function Lobby({ onStart, onFilters, filterActive, busy, best }: { onStart: () =
       <div className="section-heading"><h2 id="modes-title">Game modes</h2>
         {best !== undefined && <span className="best-label"><Trophy size={15} /> Personal best <strong>{best}</strong></span>}
       </div>
-      <div className="mode-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mode-grid">
         <article className="mode-card classic-card">
-          <div className="mode-top"><span className="mode-icon classic"><Play size={19} fill="currentColor" /></span><span className="badge live"><span className="status-dot" /> PLAY NOW</span></div>
+          <div className="mode-top"><span className="mode-icon classic"><Play size={19} fill="currentColor" aria-hidden="true" /></span></div>
           <h3>Classic</h3><p>Seven quick-fire rounds. Find the answers worth the most points.</p>
           <button className="card-action" onClick={onStart} disabled={busy} aria-label="Start Classic from game modes">Play now <ArrowRight size={16} /></button>
         </article>
@@ -83,7 +86,7 @@ function Lobby({ onStart, onFilters, filterActive, busy, best }: { onStart: () =
           {title === 'Daily Challenge' && <Link href="/daily" className="card-action">Play Daily Challenge <ArrowRight size={16}/></Link>}
           {title === 'Multiplayer' && <>
             <Link href="/matchmaking" className="card-action">Find a public match <ArrowRight size={16}/></Link>
-            <Link href="/multiplayer" className="text-button">Private rooms</Link>
+            <Link href="/multiplayer" className="text-button support-link">Private rooms</Link>
           </>}
         </article>)}
       </div>
@@ -99,7 +102,7 @@ function Lobby({ onStart, onFilters, filterActive, busy, best }: { onStart: () =
 
 function breakdown(round: PublicGame['rounds'][number]) {
   return <div className="breakdown">
-    <p className="breakdown-label">Accepted answers <span>Provisional points</span></p>
+    <p className="breakdown-label">Accepted answers <span>Rarity points</span></p>
     <ul>{[...round.answers].sort((a, b) => b.points - a.points).map(answer => <li key={answer.label} data-mine={round.answer === answer.label}>
       <span>{round.answer === answer.label && <Check size={14} />}{answer.label}</span><strong>{answer.points} pts</strong>
     </li>)}</ul>
@@ -113,12 +116,14 @@ function Gameplay({ game, seconds, busy, missed, reducedMotion, reveal, command,
   command: (action: Action) => void; start: () => void; leave: () => void;
 }) {
   const [answer, setAnswer] = useState('');
+  const [lastGuess, setLastGuess] = useState('');
   const userReducedMotion = useReducedMotion();
   const animate = !reducedMotion && !userReducedMotion;
   const answerInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const revealHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    heading.current?.focus();
+    (game.phase === 'reveal' ? revealHeading : heading).current?.focus();
   }, [game.id, game.index, game.phase]);
   useEffect(() => {
     if (missed && game.phase === 'question') {
@@ -128,7 +133,17 @@ function Gameplay({ game, seconds, busy, missed, reducedMotion, reveal, command,
   }, [game.attempts, game.phase, missed]);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (answer.trim() && !busy && seconds > 0) command({ type: 'submit', answer: answer.trim() });
+    if (answer.trim() && !busy && seconds > 0) {
+      setLastGuess(answer);
+      command({ type: 'submit', answer: answer.trim() });
+    }
+  };
+  const invalid = missed && lastGuess === answer;
+  const advance = () => {
+    if (busy) return;
+    setAnswer('');
+    setLastGuess('');
+    command({ type: 'next' });
   };
 
   const unlocked = achievementCatalog.filter(([id]) => game.unlockedAchievements?.includes(id));
@@ -151,11 +166,12 @@ function Gameplay({ game, seconds, busy, missed, reducedMotion, reveal, command,
         <button className="text-button" onClick={() => command({ type: 'next' })} disabled={busy}>Retry saving result</button></div>}
     </div>
     <div className="panel result-detail">
-      <h2>Answer breakdown</h2><p>Points use provisional rarity weights.</p>
+      <h2>Answer breakdown</h2><p>Points are based on the rarity weights used for this match.</p>
       {game.rounds.map((round, index) => <details key={round.question.id} className="result-round">
         <summary><span className="round-id">{String(index + 1).padStart(2, '0')}</span><span>{round.question.prompt}<small>{round.answer ?? (round.outcome === 'timeout' ? 'Time expired' : 'Skipped')}</small></span><strong>+{round.points}</strong><ChevronRight size={18} /></summary>
         {breakdown(round)}
       </details>)}
+      {game.feedbackContext && <div className="competitive-actions account-spaced"><FeedbackLink context={game.feedbackContext} /></div>}
     </div>
   </section>;
 
@@ -163,35 +179,40 @@ function Gameplay({ game, seconds, busy, missed, reducedMotion, reveal, command,
   return <section className="play-shell">
     <button className="text-button back" onClick={leave}><ArrowLeft size={16} /> Leave match</button>
     <div className="play-top"><span className="eyebrow"><span className="status-dot" /> CLASSIC</span><span className="score-label"><Trophy size={17} /> {game.score} pts</span></div>
-    <div className="round-track" aria-label={`Round ${game.index + 1} of ${ROUND_COUNT}`}>
+    <div className="round-track" aria-hidden="true">
       {Array.from({ length: ROUND_COUNT }, (_, index) => <span key={index} className={index === game.index ? 'current' : index < game.index ? 'past' : ''} />)}
     </div>
     <motion.div key={`${game.index}:${game.phase}`} className="panel question-panel" initial={animate && { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .19 }}>
-      <div className="question-meta"><span>Round {game.index + 1} / {ROUND_COUNT}</span>{!round && <span className={`clock ${seconds <= 5 ? 'urgent' : ''}`} role="timer"><Clock3 size={17} /> {seconds}s</span>}</div>
+      <div className="question-meta"><span>Round {game.index + 1} / {ROUND_COUNT}</span>{!round && <RoundTimer seconds={seconds} />}</div>
       {!round && <div className="timer-track" aria-hidden="true"><div className={seconds <= 5 ? 'urgent' : ''} style={{ width: `${seconds / (ROUND_MS / 1000) * 100}%` }} /></div>}
       <div className="question-tags"><span>{game.question.category}</span><span>{game.question.difficulty}</span></div>
-      <h1 tabIndex={-1} ref={heading}>{game.question.prompt}</h1>
+      <h1 tabIndex={-1} ref={heading} aria-keyshortcuts={round ? undefined : 'Enter'} onKeyDown={event => {
+        if (!round && event.key === 'Enter') { event.preventDefault(); answerInput.current?.focus(); }
+      }}>{game.question.prompt}</h1>
       {round ? <>
         <div className="reveal-row">
           <CosmeticReveal id={reveal} />
-          <div><h2>{round.outcome === 'correct' ? 'Correct!' : round.outcome === 'timeout' ? 'Time’s up' : 'Question skipped'}</h2><p>{round.answer ?? 'Explore the accepted answers below.'}</p></div>
+          <div><h2 ref={revealHeading} tabIndex={-1} aria-keyshortcuts="Enter" onKeyDown={event => {
+            if (event.key === 'Enter') { event.preventDefault(); advance(); }
+          }}>{round.outcome === 'correct' ? 'Correct!' : round.outcome === 'timeout' ? 'Time’s up' : 'Question skipped'}</h2><p>{round.answer ?? 'Explore the accepted answers below.'}</p></div>
           <motion.strong initial={animate && { opacity: 0, scale: .75 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', duration: .42 }}>+{round.points} <small>pts</small></motion.strong>
         </div>
         {breakdown(round)}
-        <button className="primary next" disabled={busy} onClick={() => { setAnswer(''); command({ type: 'next' }); }}>
+        <button className="primary next" disabled={busy} onClick={advance}>
           {game.index === ROUND_COUNT - 1 ? 'See results' : 'Next question'} <ArrowRight size={18} />
         </button>
+        {game.feedbackContext && <div className="competitive-actions account-spaced"><FeedbackLink context={game.feedbackContext} /></div>}
       </> : <>
         <form onSubmit={submit} className="answer-form">
           <label htmlFor="answer">Your answer</label>
-          <div className="answer-controls"><input ref={answerInput} id="answer" value={answer} onChange={event => setAnswer(event.target.value)} placeholder="Type your answer…" maxLength={120} autoComplete="off" spellCheck={false} enterKeyHint="go" aria-describedby="guess-feedback" />
+          <div className="answer-controls"><input ref={answerInput} id="answer" value={answer} onChange={event => setAnswer(event.target.value)} placeholder="Type your answer…" maxLength={120} autoComplete="off" spellCheck={false} enterKeyHint="go" aria-describedby="guess-feedback" aria-invalid={invalid || undefined} />
             <button className="primary" disabled={busy || !answer.trim() || seconds <= 0}>Submit <ArrowRight size={17} /></button></div>
-          <p id="guess-feedback" aria-live="polite" className={missed ? 'miss' : undefined}>{missed ? 'That answer isn’t on the list. Try another guess.' : 'You can retry until time runs out.'}</p>
+          <p id="guess-feedback" aria-live="polite" aria-atomic="true" className={invalid ? 'miss' : undefined}>{invalid ? <>That answer isn’t on the list. Try another guess.<span className="sr-only"> Attempt {game.attempts}.</span></> : 'You can retry until time runs out.'}</p>
         </form>
         <button className="text-button skip" disabled={busy || seconds <= 0} onClick={() => command({ type: 'skip' })}>Skip question <ChevronRight size={16} /></button>
       </>}
     </motion.div>
-    <p className="scoring-note"><CircleHelp size={15} /> Rarity points use provisional weights.</p>
+    <p className="scoring-note"><CircleHelp size={15} aria-hidden="true" /> Rarer accepted answers earn more points.</p>
   </section>;
 }
 
@@ -291,7 +312,8 @@ export function Buzzillion({ accountsEnabled, betaFeedback }: { accountsEnabled:
       setScreen('game');
       if (action.type === 'start') window.scrollTo(0, 0);
     } catch (cause) {
-      setError(cause instanceof Error && cause.name !== 'TimeoutError' ? cause.message : 'Could not reach Classic. Please try again.');
+      setError(cause instanceof Error && !['AbortError', 'TimeoutError', 'TypeError'].includes(cause.name)
+        ? cause.message : 'Connection interrupted. Check your connection and try again.');
     } finally {
       pending.current = false;
       setBusy(false);
@@ -351,7 +373,7 @@ export function Buzzillion({ accountsEnabled, betaFeedback }: { accountsEnabled:
         <div className="header-controls"><button className="icon-button settings" aria-label="Settings" onClick={() => setModal('settings')}><Settings2 size={19} /></button>
         <AccountMenu enabled={accountsEnabled} /></div>
       </div></header>
-      <main id="content" className="site-width main">
+      <main id="content" className="site-width main" tabIndex={-1}>
         {error && <div className="error" role="alert">{error}{game?.phase === 'question' && seconds === 0 && <button className="text-button" onClick={() => void command({ type: 'timeout' })}>Retry timer</button>}</div>}
         {storageError && <p className="error" role="status">Your browser could not save progress or settings.</p>}
         {screen === 'lobby' && <Lobby onStart={start} onFilters={() => setModal('filters')} filterActive={!!(filters.category || filters.difficulty)} busy={busy} best={best} />}
@@ -363,7 +385,7 @@ export function Buzzillion({ accountsEnabled, betaFeedback }: { accountsEnabled:
         <span><Mark /><strong>Buzzillion</strong><i /> Unofficial Bee Swarm Simulator fan game</span>
         <LegalLinks />
         {betaFeedback && <Link className="text-button" href="/feedback">Beta feedback</Link>}
-        <button className="text-button" onClick={() => setModal('help')}><BookOpen size={15} /> How to play</button>
+        <Link className="text-button support-link" href="/help" prefetch={false}><BookOpen size={15} aria-hidden="true" /> Tutorial</Link>
       </div></footer>
       {modal === 'filters' && <Dialog title="Classic filters" close={() => setModal(null)}>
         <div className="filter-fields">
@@ -381,8 +403,9 @@ export function Buzzillion({ accountsEnabled, betaFeedback }: { accountsEnabled:
         <ul className="instructions">
           <li><Clock3 size={20} /><div><strong>Beat the clock</strong><p>Classic has seven questions. You have 25 seconds for each one.</p></div></li>
           <li><Keyboard size={20} /><div><strong>Type your answer</strong><p>Any accepted answer works. Common alternate spellings are supported, and you can try again before time runs out.</p></div></li>
-          <li><Sparkles size={20} /><div><strong>Think of a rarer answer</strong><p>Earn up to 100 points per question. Points use provisional rarity weights. Player guess data is currently unavailable.</p></div></li>
-        </ul><button className="primary dialog-cta" onClick={() => setModal(null)}>Got it <Check size={18} /></button>
+          <li><Sparkles size={20} /><div><strong>Think of a rarer answer</strong><p>Earn up to 100 points per question. Each match uses the rarity weights in effect when it starts.</p></div></li>
+        </ul><div className="dialog-actions"><Link className="secondary" href="/help" prefetch={false}>Open interactive tutorial <ArrowRight size={16} aria-hidden="true" /></Link>
+          <button className="primary" onClick={() => setModal(null)}>Got it <Check size={18} /></button></div>
       </Dialog>}
       {modal === 'settings' && <Dialog title="Settings" close={() => setModal(null)}>
         <label className="setting-row"><Volume2 size={20} /><span><strong>Sound effects</strong><small>Play a short sound when a round ends.</small></span><input type="checkbox" role="switch" checked={save.settings.sound} onChange={() => toggle('sound')} /></label>

@@ -27,6 +27,7 @@ export default function PrivacyPage() {
     <section aria-labelledby="data-retention">
       <h2 id="data-retention">Retention, export, and deletion</h2>
       <p>Verified progress and imported history stay tied to your account until deletion or removal by the operator. In hosted play, Classic sessions expire after 30 minutes of inactivity or 24 hours from creation. Expired multiplayer rooms and Daily practice records are eligible for cleanup as the game runs.</p>
+      <p>Saved Classic and completed multiplayer account records can retain accepted answers and scoring inputs to reproduce scores. Eligible Ranked answers can contribute to aggregate rarity statistics. Snapshot publication removes account-linked observations more than 90 days old. Account deletion removes those observations and scoring records, while aggregate snapshots remain available for historical scoring.</p>
       <p>In <Link href="/account/settings">Account settings</Link>, you can download an account export or request deletion after signing in again. Deletion removes the active account and linked player records. Backups, operational or audit records, and shared match records may follow separate retention schedules. Use browser settings to remove device data separately.</p>
       <p>Beta feedback is reviewed manually with a 90-day review target. Backup, provider log, and support retention settings are subject to operator review before launch.</p>
     </section>

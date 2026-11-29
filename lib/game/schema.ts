@@ -27,6 +27,7 @@ const answerSchema = z.object({
 
 export const questionSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
+  version: z.number().int().positive().optional(),
   prompt: z.string().trim().min(1),
   category: z.enum(categories),
   difficulty: z.enum(difficulty),

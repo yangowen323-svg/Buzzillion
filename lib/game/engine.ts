@@ -19,6 +19,7 @@ export type PublicGame = Omit<Game, 'rounds'> & {
   rounds: RevealedRound[];
   serverNow: number;
   score: number;
+  feedbackContext?: string;
 };
 
 export const pointsForWeight = (weight: number) => Math.max(1, Math.min(100, 101 - Math.round(weight)));

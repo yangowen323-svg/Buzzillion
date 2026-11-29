@@ -12,6 +12,7 @@ vi.mock('../lib/server/supabase', () => ({
 import { betaOptions } from '../lib/beta/config';
 import { safeBetaReturn } from '../lib/beta/paths';
 import { betaDigest } from '../lib/beta/session';
+import { attachFeedbackContext, openFeedbackContext } from '../lib/server/feedback-context';
 import { POST as redeem } from '../app/api/beta/redeem/route';
 import { POST as feedback } from '../app/api/beta/feedback/route';
 import { proxy } from '../proxy';
@@ -147,5 +148,28 @@ it('requires a beta session for durable feedback independently of player authent
   expect(state.rpc).toHaveBeenNthCalledWith(2, 'beta_file_feedback', {
     p_session: betaDigest(token), p_origin: origin, p_request: body.requestId,
     p_kind: body.kind, p_area: body.area, p_message: body.message,
+  });
+});
+
+it('ships only an opaque, time-limited gameplay reference and stores its server-derived context', async () => {
+  const context = { area: 'classic' as const, matchId: randomUUID(), round: 2, questionId: 'review-fixture', questionVersion: 3 };
+  const view = { score: 12 };
+  expect(attachFeedbackContext(request('/api/classic'), view, context)).toBe(view);
+  const envelope = attachFeedbackContext(request('/api/classic', secureCookie), view, context);
+  const tokenValue = envelope.feedbackContext!;
+  expect(typeof tokenValue).toBe('string');
+  expect(JSON.stringify(envelope)).not.toContain(context.questionId);
+  expect(openFeedbackContext('server-only-fixture', betaDigest(token), tokenValue, Date.now() + 7_201_000)).toBeNull();
+
+  const body = { requestId: randomUUID(), kind: 'missing_answer', area: 'other', message: 'This answer should be included.', context: tokenValue };
+  expect((await feedback(post('/api/beta/feedback', { ...body, questionId: context.questionId }, secureCookie))).status).toBe(400);
+  const unrelatedSession = '__Host-buzz-beta=' + 'd'.repeat(43);
+  expect((await feedback(post('/api/beta/feedback', body, unrelatedSession))).status).toBe(400);
+  expect(state.rpc).not.toHaveBeenCalled();
+  state.rpc.mockResolvedValue({ data: true, error: null });
+  expect(await (await feedback(post('/api/beta/feedback', body, secureCookie))).json()).toEqual({ submitted: true });
+  expect(state.rpc).toHaveBeenNthCalledWith(2, 'beta_file_feedback_v2', {
+    p_request: body.requestId, p_session: betaDigest(token), p_origin: origin,
+    p_area: context.area, p_kind: body.kind, p_message: body.message, p_context: context,
   });
 });

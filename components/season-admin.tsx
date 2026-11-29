@@ -290,6 +290,10 @@ export function SeasonAdmin() {
   const mayEdit = selected?.status === 'upcoming';
   return <AccountFrame>
     <header className={styles.header}><h1>Season administration</h1><Link className="account-inline-link" href="/season">View player season</Link></header>
+    <nav className="profile-nav" aria-label="Administration">
+      <Link href="/admin/questions">Questions</Link><Link href="/admin/feedback">Beta feedback</Link>
+      <Link href="/admin/season" aria-current="page">Season administration</Link>
+    </nav>
     <nav className={`profile-nav ${styles.nav}`} aria-label="Admin sections">
       <a href="#admin-seasons">Seasons</a><a href="#admin-missions">Missions</a><a href="#admin-cosmetics">Cosmetics</a>
       <a href="#admin-daily">Daily generation</a><a href="#admin-audit">Audit log</a><a href="#admin-transactions">Reward transactions</a>

@@ -67,6 +67,13 @@ async function seedCheckpoint(client, applied) {
       clock_timestamp()+interval '1 day',clock_timestamp()+interval '2 days',1)`, [account]);
     await client.query("select public.beta_redeem(repeat('b',64),repeat('c',64),'http://localhost:3000')");
   }
+  if (applied>=14) {
+    await client.query(`insert into public.question_revisions
+      (question_id,version,checksum,state,ranked_eligible,daily_eligible,verified_by)
+      values('upgrade-question',2,repeat('d',64),'published',true,false,$1)`, [account]);
+    await client.query(`select public.beta_file_feedback_v2(repeat('c',64),'http://localhost:3000',$1,
+      'difficulty','classic','Upgrade fixture for question feedback.',null)`, [match]);
+  }
 }
 
 async function verifyInstalled(client) {
@@ -79,12 +86,14 @@ async function verifyInstalled(client) {
   assert.deepEqual(publicTablesWithoutRls, []);
   assert.equal(await scalar(client, `select count(*)::int as value from public.season_periods s join public.season_rewards r on r.season_id=s.id
     where s.name='The First Bloom' and s.status='upcoming' and s.starts_at is null and s.ends_at is null and s.reset_percent=0`), 50);
-  assert.equal(await scalar(client, 'select count(*)::int as value from public.cos_catalog'), 50);
+  assert.equal(await scalar(client, 'select count(*)::int as value from public.cos_catalog'), 75);
   for (const signature of ['public.queue_action(uuid,boolean,text,jsonb)', 'public.season_admin(uuid,text,jsonb)',
     'public.season_add_xp(uuid,timestamptz,text,integer)', 'public.daily_challenge_install(date,jsonb)',
     'public.p7_record_game(uuid,text,text,timestamptz,jsonb)', 'public.classic_session_save(uuid,text,uuid,jsonb)',
     'public.beta_issue_invite(uuid,text,text,timestamptz,timestamptz,integer)', 'public.beta_redeem(text,text,text,text)',
-    'public.ops_gate(text[],integer[],integer[])', 'public.ops_health()']) {
+    'public.ops_gate(text[],integer[],integer[])', 'public.ops_health()', 'public.question_play_policy()',
+    'public.question_review_admin(uuid,text,jsonb)', 'public.beta_review_feedback(uuid,text,jsonb)',
+    'public.rarity_publish_snapshot()', 'public.account_extended_achievements(uuid)']) {
     const permissions = await scalar(client, `select jsonb_build_array(has_function_privilege('anon',$1,'execute'),
       has_function_privilege('authenticated',$1,'execute'),has_function_privilege('service_role',$1,'execute')) as value`, [signature]);
     assert.deepEqual(permissions, [false, false, true], signature);
@@ -105,6 +114,11 @@ async function verifyPreserved(client, applied) {
   if (applied>=10) assert.equal(await scalar(client, 'select event_key as value from public.p7_game_events where user_id=$1', [account]), 'upgrade-event');
   if (applied>=11) assert.equal(await scalar(client, "select game->>'phase' as value from public.classic_sessions where id=$1 and user_id=$2", [match, account]), 'question');
   if (applied>=12) assert.equal(await scalar(client, "select public.beta_session_valid(repeat('c',64),'http://localhost:3000') as value"), true);
+  if (applied>=14) {
+    assert.deepEqual(await scalar(client, `select jsonb_build_array(version,state,ranked_eligible,daily_eligible) as value
+      from public.question_revisions where question_id='upgrade-question'`), [2, 'published', true, false]);
+    assert.equal(await scalar(client, 'select status as value from public.beta_feedback where request_id=$1', [match]), 'new');
+  }
 
   if (applied>=3) {
     await client.query('begin');
@@ -127,6 +141,7 @@ async function verifyPreserved(client, applied) {
     assert.equal(await scalar(client, `select count(*)::int as value from public.${table} where user_id=$1`, [account]), 0, table);
   }
   if (applied>=12) assert.equal(await scalar(client, "select issued_by as value from public.beta_invites where digest=repeat('b',64)"), null);
+  if (applied>=14) assert.equal(await scalar(client, "select verified_by as value from public.question_revisions where question_id='upgrade-question'"), null);
   assert.equal(await scalar(client, 'select count(*)::int as value from public.mp_members where actor=$1', [account]), 0);
   assert.equal(await scalar(client, 'select username as value from public.profiles where user_id=$1', [other]), 'upgrade_outsider');
 }
@@ -134,7 +149,9 @@ async function verifyPreserved(client, applied) {
 const postgres = await openNativePostgres();
 try {
   const migrations = await migrationFiles();
-  assert.ok(migrations.length>=10);
+  assert.ok(migrations.length>=13);
+  assert.equal(new Set(migrations.map(({ name }) => name.slice(0, 14))).size, migrations.length,
+    'A Supabase migration timestamp must identify exactly one migration.');
   let installedSchema;
   let rollbackCheck = false;
   const cases = [];

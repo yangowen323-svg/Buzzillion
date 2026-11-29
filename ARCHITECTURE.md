@@ -99,3 +99,13 @@ Vercel runs request-scoped Next.js handlers and a proxy that applies beta access
 Connection keys and the Daily seed live in server configuration. The browser receives a publishable Supabase key and its own session only when room Realtime is configured. Direct profile access is restricted to the owner. The application serves public-profile fields using visibility-checked server projections behind the beta boundary. Runtime health checks and structured event records avoid exposing credentials, answers, and player input.
 
 GitHub Actions verifies clean and upgraded PostgreSQL schemas, the production build boundary, owned state transitions, and browser regression. Hosting configuration and migration application are separate operator actions. See [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Phase 9 · Question releases and game integrity
+
+Version-controlled fact snapshots drive deterministic generation. The server loads an approved v2 release only when its digest matches the committed validation manifest, then falls back to the original reviewed v1 snapshot. Classic retains its original seed fallback. The administrative review queue tracks immutable question ID, revision and checksum, with audited state transitions and optional independent publication review. A retirement affects new selections. Existing rooms, active Classic sessions, installed Daily decks and historical scores retain their already-frozen cards.
+
+Hosted matchmakers read recent exposed question identifiers for the requesting actor or accepted roster. Competitive draws balance categories and difficulty in a server-side shuffled deck. Daily retains deterministic, secret-derived UTC decks and a shared official deck per date. Eligibility and version policies are resolved on the server. Browser bundles contain the display contracts and project only the current permitted prompt.
+
+The database aggregates correct, normalized Ranked submissions with integrity and account-age gates. An operator publishes throttled, versioned rarity snapshots after observation thresholds are met. Games freeze effective weights at the start, and replay records preserve the selected answer and scoring inputs. See [empirical rarity](docs/empirical-rarity.md).
+
+Contextual beta feedback uses signed or database-validated game context. The authorized feedback queue stores review transitions and notes in the existing administrative audit trail. New achievements use verified receipts and unlock cosmetics through the existing inventory transaction system.

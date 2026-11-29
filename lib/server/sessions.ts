@@ -2,10 +2,10 @@ import 'server-only';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { summarizeMatch } from '../account/progression';
 import { ROUND_COUNT, startGame, stepGame, toPublicGame, type Game, type GameCommand } from '../game/engine';
-import type { Question, QuestionFilters } from '../game/schema';
-import type { QuestionRepository } from './question-repository';
+import { normalizeAnswer, questionSchema, type Question, type QuestionFilters } from '../game/schema';
+import { sampleQuestions, type QuestionRepository } from './question-repository';
+import { loadSelectionQuestions } from './question-selection';
 import type { database } from './supabase';
-import { classicQuestionRepository } from './wiki-bank';
 
 const classicIdleMs = 30 * 60_000;
 const maxAge = 24 * 60 * 60_000;
@@ -15,7 +15,7 @@ type Access = { browser: string; userId: string | null };
 type LocalSession = { game: Game; questions: readonly Question[]; touchedAt: number; startedAt: number; browser: string };
 const runtime = globalThis as typeof globalThis & { buzzillionLocalClassic?: Map<string, LocalSession> };
 
-function localSessions() {
+function localSessions(): Map<string, LocalSession> {
   return runtime.buzzillionLocalClassic ??= new Map();
 }
 
@@ -57,14 +57,30 @@ async function rpc<T>(db: Database, name: string, args: object): Promise<T | nul
 type ClockedGame = { game: Game; serverNow: number };
 type Snapshot = ClockedGame & { questions: Question[]; userId: string | null };
 
+async function selectClassicQuestions(db: Database | null, filters: QuestionFilters, access: Access) {
+  const now = Date.now();
+  const recent = db ? rpc<string[]>(db, 'classic_recent_question_ids', {
+    p_browser_hash: browserHash(access.browser), p_user: access.userId,
+  }) : Promise.resolve([...localSessions().values()]
+    .filter(session => session.browser === access.browser && now - session.touchedAt < classicIdleMs && now - session.startedAt < maxAge)
+    .slice(-3).flatMap(session => session.questions.slice(0, session.game.index + 1).map(question => question.id)));
+  const [questions, seen] = await Promise.all([loadSelectionQuestions(db, 'standard'), recent]);
+  return questions.length >= ROUND_COUNT ? sampleQuestions(questions, ROUND_COUNT, filters, undefined, seen ?? []) : null;
+}
+
 export async function createClassicSession(
-  db: Database | null, filters: QuestionFilters, access: Access, repository: QuestionRepository = classicQuestionRepository,
+  db: Database | null, filters: QuestionFilters, access: Access, repository?: QuestionRepository,
 ) {
-  const questions = await repository.sample(ROUND_COUNT, filters);
+  const picked = repository ? await repository.sample(ROUND_COUNT, filters) : await selectClassicQuestions(db, filters, access);
+  if (!picked) return null;
+  const questions = picked.map(question => questionSchema.parse(question));
   const id = randomUUID();
   if (db) {
     const initial = await rpc<ClockedGame>(db, 'classic_session_start', {
-      p_id: id, p_browser_hash: browserHash(access.browser), p_user: access.userId, p_questions: questions,
+      p_id: id, p_browser_hash: browserHash(access.browser), p_user: access.userId,
+      p_questions: questions.map(question => ({
+        ...question, answers: question.answers.map(answer => ({ ...answer, key: normalizeAnswer(answer.label) })),
+      })),
     });
     return initial && toPublicGame(initial.game, questions, initial.serverNow);
   }

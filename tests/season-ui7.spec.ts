@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cosmeticCatalog } from '../lib/cosmetics/catalog';
+import { firstBloomCatalog } from '../lib/cosmetics/catalog';
 import type { Season, SeasonResponse } from '../lib/season/contracts';
 
 const host = (project: string) => 'http://127.0.0.1:' + (project === 'mobile' ? '3131' : '3129');
@@ -24,7 +24,7 @@ test('shows scheduled mission eligibility, account XP, earned rewards, and archi
   const current: Season = {
     id: '2e13a8f3-71ac-41e3-8ef7-eb3fece897cc', name: 'The First Bloom', status: 'active', startsAt: '2026-12-01T00:00:00Z',
     endsAt: '2027-01-01T00:00:00Z', durationDays: 31, maxLevel: 50, resetPercent: 0, xp: 154, level: 1, ranked: null,
-    rewards: cosmeticCatalog.map((item, index) => ({ level: index + 1, cosmetic: item.id, earned: index === 0, earnedAt: index === 0 ? now : null })),
+    rewards: firstBloomCatalog.map((item, index) => ({ level: index + 1, cosmetic: item.id, earned: index === 0, earnedAt: index === 0 ? now : null })),
     xpLeaderboard: [{ rank: 1, username: 'pollenstar', value: 303 }], rankedLeaderboard: [],
   };
   const previous: Season = {

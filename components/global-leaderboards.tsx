@@ -26,6 +26,7 @@ export function GlobalLeaderboards({enabled}: {enabled:boolean}) {
   const [player,setPlayer] = useState('');
   const [filter,setFilter] = useState({search:'',player:''});
   const [page,setPage] = useState(1);
+  const [retry,setRetry] = useState(0);
   const [error,setError] = useState('');
   const [result,setResult] = useState<{key:string;board:Board}|{key:string;error:string}>();
   const query = new URLSearchParams({metric,category,...filter,page:String(page)}).toString();
@@ -45,7 +46,7 @@ export function GlobalLeaderboards({enabled}: {enabled:boolean}) {
       }
     })();
     return () => controller.abort();
-  }, [enabled,query]);
+  }, [enabled,query,retry]);
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -83,7 +84,8 @@ export function GlobalLeaderboards({enabled}: {enabled:boolean}) {
         ? <><Link href={'/players/'+board.player.username}>{board.player.username}</Link> · #{board.player.rank} · {valueLabel(board.player,metric)}</>
         : 'No public ranking for this player on the selected leaderboard.'}</p>}
       {!current && <p className="subheading account-spaced" role="status">Loading standings…</p>}
-      {current && 'error' in current && <p className="error account-spaced" role="alert">{current.error}</p>}
+      {current && 'error' in current && <div className="error account-spaced" role="alert">{current.error}
+        <button type="button" onClick={() => { setResult(undefined); setRetry(value => value + 1); }}>Retry standings</button></div>}
       <div className="board-wrap account-spaced">
         <table className="board-table">
           <caption className="sr-only">{titles[metric]}</caption>
