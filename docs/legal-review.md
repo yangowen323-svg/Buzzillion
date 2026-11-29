@@ -1,0 +1,25 @@
+# Phase 8 policy and attribution review
+
+The [privacy policy](../app/privacy/page.tsx), [terms of use](../app/terms/page.tsx), [community guidelines](../app/community-guidelines/page.tsx), and [attribution](../app/attribution/page.tsx) are private beta drafts. Keep them available from the invitation screen. The owner must approve the wording and operational commitments before public launch.
+
+## Facts and source permissions
+
+- Roblox credits Onett as the creator of Bee Swarm Simulator. Buzzillion identifies itself as a fan project and credits the title for reference. [Roblox experience](https://www.roblox.com/games/1537690962/Bee-Swarm-Simulator)
+- Fandom’s general policy applies CC BY-SA 3.0 Unported to wiki text unless an authorized exception applies. Its attribution policy accepts a link to the article as one method of crediting contributors and asks reusers to check each wiki’s notices and non-text material separately. The indexed Bee Swarm Simulator article carries a CC BY-SA notice with exceptions. Direct page and edit-notice requests were blocked during this review, so individual article or revision exceptions were not verified. [Fandom licensing policy](https://www.fandom.com/licensing) · [Indexed Bee Swarm Simulator article](https://bee-swarm-simulator.fandom.com/wiki/Bee_Swarm_Simulator)
+- CC BY-SA 3.0 calls for appropriate credit and a license link when sharing covered material. Mark changes and apply ShareAlike to covered adaptations. Review any source notices and other rights before incorporating article text, art, audio, screenshots, or logos. [Creative Commons deed](https://creativecommons.org/licenses/by-sa/3.0/) · [Legal code](https://creativecommons.org/licenses/by-sa/3.0/legalcode)
+- The 128-question [bank](../data/wiki/questions.v1.json) uses 75 primary links to the Fandom wiki, 37 to BSSMeta, and 16 to Bloxodes. The [fallback questions](../lib/server/questions.ts) also link to the independent Bee Swarm Simulator Wiki and BSS Nexus. [Reviewed facts](../data/wiki/reviewed-facts.json) record publishers and label their use as factual reference. Round reveals link to the question’s reference. [BSSMeta](https://bssmeta.org/about) · [Bloxodes](https://bloxodes.com/wiki/bee-swarm-simulator) · [Independent wiki](https://beeswarmsimulatorwiki.com/) · [BSS Nexus](https://beeswarmsimulator.org/bees?rarity=mythic)
+- Continue writing original questions using verified facts and using project artwork. Under U.S. copyright guidance, facts differ from protected expression. Confirm actual use and source-by-source permissions, including any selection or arrangement and any third-party exceptions relevant to the deployment. [U.S. Copyright Office FAQ](https://www.copyright.gov/help/faq/faq-protect.html)
+- The [bundled asset notices](../public/asset-licenses.txt) reproduce the installed license files for Inter, Space Grotesk, and Lucide React. Check these notices when updating those dependencies. [Inter](https://github.com/rsms/inter) · [Space Grotesk](https://github.com/floriankarsten/space-grotesk) · [Lucide](https://lucide.dev/license)
+
+## Owner decisions before public launch
+
+| Decision | What to verify |
+| --- | --- |
+| Operator identity and contact | Add the responsible entity and a monitored private channel for privacy, safety, security, and rights requests. Supply a private contact in beta invitations. |
+| Audience and terms | Confirm intended ages, regions, account eligibility, and any parental involvement or other requirements with qualified reviewers. Set the effective date and approved terms after review. |
+| Data retention | Set operational schedules for provider logs, backups, shared match records, audit records, abandoned anonymous identities, and beta access records. Assign the 90-day feedback review and deletion process. Verify the effects of archive and backup restores on deleted data. |
+| Working account controls | Verify profile visibility, export contents, deletion effects, Realtime session expiry, and remaining browser data with staging accounts. Confirm how to handle data requests outside the self-service tools. |
+| External services | Confirm actual Supabase and Vercel settings, email provider if configured, Google sign-in if enabled, project regions, and monitoring or analytics features before finalizing the notice. |
+| Content rights | Revisit the Fandom article and edit notices for the cited revisions, verify the other references, and confirm licenses and provenance for artwork and the build’s redistributed assets. |
+
+[Supabase user management](https://supabase.com/docs/guides/auth/managing-user-data) explains that existing access tokens may remain valid until they expire after an Auth user is deleted. Check the staging session settings and keep the user-facing wording scoped to the active account and linked player records. [Supabase privacy policy](https://supabase.com/privacy) · [Vercel privacy notice](https://vercel.com/legal/privacy-notice) · [Google privacy policy](https://policies.google.com/privacy)

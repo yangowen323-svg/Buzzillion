@@ -102,6 +102,9 @@ export function PublicMatchmaking({ enabled }: { enabled: boolean }) {
   const detail = 'notice' in queue && queue.notice;
   return (
     <AccountFrame>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {queue.state === 'offered' && !queue.ready ? 'Match found. Accept or decline the offer.' : ''}
+      </div>
       <p className="eyebrow"><Radio size={15} /> PUBLIC MATCHMAKING</p>
       <div className="competitive-heading">
         <div><h1>Find a match</h1><p className="subheading">Same questions. Same clock. Play for practice or climb the ranks.</p></div>

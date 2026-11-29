@@ -45,6 +45,12 @@
 - Configurable daily and weekly missions, 50 original cosmetic unlocks, and nine verified achievements.
 - Restricted administration for schedules, rewards, missions, cosmetic availability, and audit history.
 
+## Phase 8 · Infrastructure and private beta readiness
+
+- Protect hosted staging with beta invitations and separate player authentication.
+- Verify migration upgrades, distributed request handling, production build boundaries, and recovery procedures.
+- Provision staging, verify real email and Realtime, and measure hosted capacity before opening invitations.
+
 ## Later work
 
 | Feature | Proposed scope |

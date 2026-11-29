@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export default async function PublicPlayer({ params }: { params: Promise<{ username: string }> }) {
   const name = usernameSchema.safeParse((await params).username);
   if (!name.success || !config()) notFound();
-  const profile = await publicProfile(database(), name.data).catch(() => undefined);
+  const profile = await publicProfile(database(true), name.data).catch(() => undefined);
   if (profile === null) notFound();
   if (!profile) return <AccountFrame><section className="panel player-panel"><h1>Profile unavailable</h1><p className="subheading">Try again later.</p></section></AccountFrame>;
   const [ranked, equipment] = await Promise.all([

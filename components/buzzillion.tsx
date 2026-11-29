@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import Image from 'next/image';
 import Link from 'next/link';
 import { AccountMenu } from './account-menu';
+import { LegalLinks } from './legal-links';
 import { CosmeticReveal, cosmeticThemeStyle } from './cosmetic-art';
 import { useCosmeticPresentation } from './use-cosmetics';
 import { achievementCatalog } from '@/lib/account/progression';
@@ -226,7 +227,7 @@ function playTone(audio: AudioContext | undefined, success: boolean) {
   tone.stop(audio.currentTime + .2);
 }
 
-export function Buzzillion({ accountsEnabled }: { accountsEnabled: boolean }) {
+export function Buzzillion({ accountsEnabled, betaFeedback }: { accountsEnabled: boolean; betaFeedback?: boolean }) {
   const { equipped: equipment, reducedMotion: accountReducedMotion } = useCosmeticPresentation(accountsEnabled);
   const [screen, setScreen] = useState<Screen>('lobby');
   const [filters, setFilters] = useState<QuestionFilters>({});
@@ -358,7 +359,12 @@ export function Buzzillion({ accountsEnabled }: { accountsEnabled: boolean }) {
           reveal={equipment.reveal} command={command} start={start} leave={() => go('lobby')} />}
         {screen === 'stats' && <Stats save={save} home={() => go('lobby')} />}
       </main>
-      <footer className="site-footer"><div className="site-width footer-inner"><span><Mark /><strong>Buzzillion</strong><i /> Unofficial Bee Swarm Simulator fan game</span><button className="text-button" onClick={() => setModal('help')}><BookOpen size={15} /> How to play</button></div></footer>
+      <footer className="site-footer"><div className="site-width footer-inner">
+        <span><Mark /><strong>Buzzillion</strong><i /> Unofficial Bee Swarm Simulator fan game</span>
+        <LegalLinks />
+        {betaFeedback && <Link className="text-button" href="/feedback">Beta feedback</Link>}
+        <button className="text-button" onClick={() => setModal('help')}><BookOpen size={15} /> How to play</button>
+      </div></footer>
       {modal === 'filters' && <Dialog title="Classic filters" close={() => setModal(null)}>
         <div className="filter-fields">
           <label>Category<select value={filters.category ?? ''} onChange={event => setFilters({ ...filters, category: categories.find(value => value === event.target.value) })}>

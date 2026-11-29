@@ -56,7 +56,13 @@ export function limit(key: string, max: number, durationMs: number, now = Date.n
 }
 
 export function requestIp(request: Request) {
-  const header = process.env.BUZZILLION_TRUSTED_IP_HEADER;
-  const value = header ? request.headers.get(header)?.trim() : undefined;
-  return value && isIP(value) ? value : null;
+  const header = process.env.BUZZILLION_TRUSTED_IP_HEADER?.trim()
+    || (process.env.VERCEL === '1' ? 'x-forwarded-for' : undefined);
+  if (!header || !/^[a-z0-9-]+$/i.test(header)) return null;
+  const value = request.headers.get(header)?.trim();
+  if (!value) return null;
+  const family = isIP(value);
+  if (family === 4) return value;
+  if (family === 6 && !value.includes('%')) return new URL('http://[' + value + ']').hostname.slice(1, -1);
+  return null;
 }

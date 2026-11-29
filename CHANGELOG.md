@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add invitation-only beta access, maintenance and feature gates, and private feedback.
+- Persist hosted Classic sessions in PostgreSQL and add distributed authorization and operational controls.
+- Add production security headers, manual deployment configuration, native migration and browser CI, and operator and policy documentation.
+
 - Add The First Bloom, an unscheduled 60-day season with 50 free reward levels, archived standings, and optional Ranked soft resets.
 - Add the UTC Daily Challenge, mission rotations, nine verified achievements, and 50 original cosmetics with persistent equip slots.
 - Add administrator tools for season schedules, rewards, missions, cosmetics, and transaction logs.

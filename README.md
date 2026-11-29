@@ -340,3 +340,13 @@ Measurements are a local Node.js 24 run. Warm latency is based on 40 sequential 
 ## Runtime limits
 
 Buzzillion uses one process for active matches and stores progression on the current browser. A match cannot resume after refresh. Restarting the server or leaving a session idle for 30 minutes expires it. See [ARCHITECTURE.md](ARCHITECTURE.md) and [ROADMAP.md](ROADMAP.md).
+
+## Phase 8 · Private beta readiness
+
+Phase 8 prepares a manually deployed, invitation-only Vercel preview backed by a separate Supabase project. A hosted deployment requires owner-provisioned staging access. The first season remains unscheduled.
+
+- [Deployment and environment settings](DEPLOYMENT.md)
+- [Readiness and security audit](PRODUCTION_CHECKLIST.md)
+- [Private beta and hosted test plan](BETA_TESTING.md)
+- [Incident response and recovery](INCIDENT_RESPONSE.md)
+- [Policy and attribution review](docs/legal-review.md)
